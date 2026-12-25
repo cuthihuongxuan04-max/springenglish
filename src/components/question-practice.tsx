@@ -341,12 +341,12 @@ export default function QuestionPractice({
   aiIdeas: boolean;
 }) {
   const [saved, setSaved] = useState(savedUrls);
-  const { feedback, redo, markRetaken } = useFeedback(savedFeedback);
+  const { feedback, redo, redoDue, markRetaken } = useFeedback(savedFeedback);
   const [busyIndex, setBusyIndex] = useState<number | null>(null);
 
   return (
     <div className="flex flex-col gap-3">
-      <RedoList places={redo} word="Question" />
+      <RedoList places={redo} dueAt={redoDue} word="Question" />
       <h2 className="font-medium">
         Các câu hỏi (đã lưu {Object.keys(saved).length}/{questions.length})
       </h2>

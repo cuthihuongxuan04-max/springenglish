@@ -39,7 +39,7 @@ export default async function StudentLessonPage({
   const { data: lesson } = await supabase
     .from("lessons")
     .select(
-      "id, class_id, title, due_at, video_id, video_path, sentences, classes(name, grade), recordings(student_id, sentence, path, saved_at), speaking_comments(sentence, comment, rating, updated_at), speaking_notes(question, notes)"
+      "id, class_id, title, due_at, video_id, video_path, sentences, classes(name, grade), recordings(student_id, sentence, path, saved_at), speaking_comments(sentence, comment, rating, redo_due_at, updated_at), speaking_notes(question, notes)"
     )
     .eq("id", id)
     .maybeSingle()

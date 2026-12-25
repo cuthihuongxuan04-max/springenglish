@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { Feedback } from "@/lib/speaking";
+import DueDate from "@/components/due-date";
+import { nextRedoDue, type Feedback } from "@/lib/speaking";
 
 // Nhận xét từng câu. Câu nào vừa quay lại thì hết phải quay lại.
 export function useFeedback(initial: Record<number, Feedback>) {
@@ -20,20 +21,25 @@ export function useFeedback(initial: Record<number, Feedback>) {
         : before,
     );
   }
-  return { feedback, redo, markRetaken };
+  return { feedback, redo, redoDue: nextRedoDue(feedback), markRetaken };
 }
 
 export default function RedoList({
   places,
+  dueAt,
   word,
 }: {
   places: number[];
+  dueAt: string | null;
   word: string;
 }) {
   return places.length > 0 ? (
-    <p className="font-bold text-red-600">
-      Em cần quay lại:{" "}
-      {places.map((place) => `${word} ${place + 1}`).join(", ")}
-    </p>
+    <div>
+      <p className="font-bold text-red-600">
+        Em cần quay lại:{" "}
+        {places.map((place) => `${word} ${place + 1}`).join(", ")}
+      </p>
+      {dueAt && <DueDate label="Hạn quay lại" dueAt={dueAt} />}
+    </div>
   ) : null;
 }

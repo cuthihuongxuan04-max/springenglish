@@ -2,7 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
-import { deleteLesson, saveLesson } from "@/app/teacher/lessons/actions";
+import {
+  deleteLesson,
+  saveLesson,
+  splitSentences,
+} from "@/app/teacher/lessons/actions";
+import AiSplit from "@/components/ai-split";
 import Field, { inputClass } from "@/components/field";
 import LessonVideo from "@/components/lesson-video";
 import type { PlayerHandle } from "@/components/youtube-player";
@@ -19,6 +24,7 @@ import type { VideoSource } from "@/lib/speaking";
 import {
   formatTime,
   parseSubtitles,
+  readCues,
   youTubeId,
   type Sentence,
 } from "@/lib/subtitles";
@@ -39,6 +45,7 @@ export default function LessonEditor({
   classId,
   lesson,
   hasRecordings = false,
+  aiEnabled,
 }: {
   classId: string;
   lesson?: {
@@ -50,6 +57,7 @@ export default function LessonEditor({
     sentences: Sentence[];
   };
   hasRecordings?: boolean;
+  aiEnabled: boolean;
 }) {
   const router = useRouter();
   const player = useRef<PlayerHandle>(null);
@@ -72,6 +80,7 @@ export default function LessonEditor({
     {}
   );
   const [pending, startTransition] = useTransition();
+  const [splitting, startSplitting] = useTransition();
   const videoId = youTubeId(link);
   let source: VideoSource | null = null;
   if (!fromFile) source = videoId ? { youTubeId: videoId } : null;
@@ -84,9 +93,14 @@ export default function LessonEditor({
     );
   }
 
+  function replaceRows(sentences: Sentence[]) {
+    setRows(sentences.map((item) => ({ ...item, key: crypto.randomUUID() })));
+    setMarkFrom(sentences[sentences.length - 1].end);
+  }
+
   function splitSubtitles(text: string) {
-    const sentences = parseSubtitles(text);
-    if (sentences.length === 0) {
+    const cues = readCues(text);
+    if (cues.length === 0) {
       setMessage({
         error:
           "Không thấy thời gian trong phụ đề. Cần file .srt, .vtt hoặc bản chép lời có thời gian của YouTube.",
@@ -100,10 +114,22 @@ export default function LessonEditor({
       return;
     }
     setMessage({});
-    setRows(
-      sentences.map((item) => ({ ...item, key: crypto.randomUUID() }))
-    );
-    setMarkFrom(sentences[sentences.length - 1].end);
+    if (!aiEnabled) {
+      replaceRows(parseSubtitles(text));
+      return;
+    }
+    startSplitting(async () => {
+      // AI bận thì vẫn tách theo dấu câu như khi chưa có AI
+      const { sentences } = await splitSentences(cues).catch(() => ({
+        sentences: undefined,
+      }));
+      replaceRows(sentences ?? parseSubtitles(text));
+      setMessage(
+        sentences
+          ? { success: `AI đã tách ${sentences.length} câu.` }
+          : { error: "AI đang bận nên web tạm tách theo dấu câu." }
+      );
+    });
   }
 
   async function pickVideo(original: File) {
@@ -361,6 +387,21 @@ export default function LessonEditor({
       {!hasRecordings && source && (
         <div className="flex flex-col gap-3 rounded-2xl bg-background px-4 py-4">
           <p className="font-medium">Cách 1: Phụ đề đã hiện sẵn trong video</p>
+          {"youTubeId" in source ? (
+            <p className="text-sm text-foreground/70">
+              AI không xem được video YouTube. Bạn dán bản chép lời vào Cách 2,
+              hoặc tải video từ máy lên.
+            </p>
+          ) : (
+            <AiSplit
+              key={"path" in source ? source.path : source.url}
+              source={source}
+              enabled={aiEnabled}
+              replacing={rows.length > 0}
+              onDone={replaceRows}
+            />
+          )}
+          <p className="mt-2 text-sm font-medium">Hoặc tự đánh dấu</p>
           <p className="text-sm text-foreground/70">
             Phát video, cứ hết một câu thì bấm Hết câu. Đoạn nhạc hay giới thiệu
             thì bấm Bỏ đoạn vừa rồi. Đã đánh dấu tới {formatTime(markFrom)}.
@@ -406,16 +447,21 @@ export default function LessonEditor({
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
-              disabled={!subtitles.trim()}
+              disabled={!subtitles.trim() || splitting}
               onClick={() => splitSubtitles(subtitles)}
               className="rounded-full bg-accent-dark px-5 py-3 text-sm font-medium text-white disabled:opacity-60"
             >
-              Tách câu
+              {splitting
+                ? "AI đang tách câu..."
+                : aiEnabled
+                  ? "Để AI tách câu"
+                  : "Tách câu"}
             </button>
             <input
               type="file"
               accept=".srt,.vtt,.txt"
               aria-label="Chọn file phụ đề"
+              disabled={splitting}
               className="min-w-0 text-sm"
               onChange={async (event) => {
                 const input = event.currentTarget;

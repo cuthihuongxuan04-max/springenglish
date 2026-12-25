@@ -3,6 +3,10 @@ import LessonEditor from "@/components/lesson-editor";
 import PageShell from "@/components/page-shell";
 import QuestionEditor from "@/components/question-editor";
 import { requireTeacherClass } from "@/lib/auth";
+import { aiGradingEnabled } from "@/lib/homework-ai";
+
+// Chờ AI tách câu
+export const maxDuration = 120;
 
 export default async function NewLessonPage({
   searchParams,
@@ -20,7 +24,7 @@ export default async function NewLessonPage({
       {isQuestions ? (
         <QuestionEditor classId={classRow.id} />
       ) : (
-        <LessonEditor classId={classRow.id} />
+        <LessonEditor classId={classRow.id} aiEnabled={aiGradingEnabled()} />
       )}
       <Link
         href={`/teacher/lessons?class=${classRow.id}`}

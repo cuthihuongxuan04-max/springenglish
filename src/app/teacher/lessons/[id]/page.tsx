@@ -12,7 +12,9 @@ import QuestionEditor from "@/components/question-editor";
 import ReviewDueForm from "@/components/review-due-form";
 import { TakeVideo } from "@/components/take-video";
 import { requireArea } from "@/lib/auth";
+import { fromInputTime, toInputTime } from "@/lib/dates";
 import { HOMEWORK_BUCKET } from "@/lib/homework";
+import { aiGradingEnabled } from "@/lib/homework-ai";
 import { emailNotes } from "@/lib/notify";
 import {
   answerLabel,
@@ -21,6 +23,7 @@ import {
   isQuestionLesson,
   lessonType,
   NEEDS_REDO,
+  nextRedoDue,
   picturePaths,
   ratingLabels,
   RECORDINGS_BUCKET,
@@ -32,6 +35,9 @@ import {
   type SpeakingNote,
 } from "@/lib/speaking";
 import { saveSpeakingComments } from "../actions";
+
+// Chờ AI tách câu
+export const maxDuration = 120;
 
 type LessonDetail = LessonContent & {
   id: string;
@@ -54,11 +60,13 @@ function AnswerForm({
   lessonId,
   studentId,
   canSend,
+  redoDue,
   children,
 }: {
   lessonId: string;
   studentId: string;
   canSend: boolean;
+  redoDue: string | null;
   children: ReactNode;
 }) {
   if (!canSend) return children;
@@ -66,9 +74,30 @@ function AnswerForm({
     <ActionForm action={saveSpeakingComments} buttonLabel="Gửi nhận xét">
       <input type="hidden" name="lessonId" value={lessonId} />
       <input type="hidden" name="studentId" value={studentId} />
-      {children}
+      <div className="group">
+        {children}
+        {/* Chỉ hiện khi có câu đang chọn Needs Improvement */}
+        <div className="mt-6 hidden group-has-[[data-redo]:checked]:block">
+          <Field label="Hạn quay lại video">
+            <input
+              type="datetime-local"
+              name="redoDue"
+              defaultValue={toInputTime(redoDue ?? defaultRedoDue())}
+              className={inputClass}
+            />
+          </Field>
+        </div>
+      </div>
     </ActionForm>
   );
+}
+
+// Gợi ý sẵn 21:00 ba ngày sau, giáo viên đổi được
+function defaultRedoDue() {
+  const day = toInputTime(
+    new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(),
+  ).slice(0, 10);
+  return fromInputTime(`${day}T21:00`).toISOString();
 }
 
 function AnswerFields({
@@ -107,7 +136,11 @@ function AnswerFields({
         >
           <option value="">Chưa chấm điểm</option>
           {Object.entries(ratingLabels).map(([value, text]) => (
-            <option key={value} value={value}>
+            <option
+              key={value}
+              value={value}
+              data-redo={value === NEEDS_REDO || undefined}
+            >
               {text}
               {value === NEEDS_REDO && " (học sinh phải quay lại)"}
             </option>
@@ -128,7 +161,7 @@ export default async function TeacherLessonPage({
   const { data: lesson } = await supabase
     .from("lessons")
     .select(
-      "id, class_id, title, due_at, video_id, video_path, sentences, review_due_at, classes(name), recordings(student_id, sentence, path, saved_at), speaking_comments(student_id, sentence, comment, rating, updated_at), speaking_notes(student_id, question, notes)",
+      "id, class_id, title, due_at, video_id, video_path, sentences, review_due_at, classes(name), recordings(student_id, sentence, path, saved_at), speaking_comments(student_id, sentence, comment, rating, redo_due_at, updated_at), speaking_notes(student_id, question, notes)",
     )
     .eq("id", id)
     .maybeSingle()
@@ -246,6 +279,7 @@ export default async function TeacherLessonPage({
                     lessonId={lesson.id}
                     studentId={member.student_id}
                     canSend={own.length > 0}
+                    redoDue={nextRedoDue(feedback)}
                   >
                     <ol className="mt-3 flex flex-col gap-6">
                       {answered.map(({ place, recording, notes }) => (
@@ -324,6 +358,7 @@ export default async function TeacherLessonPage({
             />
           ) : (
             <LessonEditor
+              aiEnabled={aiGradingEnabled()}
               classId={lesson.class_id}
               lesson={{
                 id: lesson.id,

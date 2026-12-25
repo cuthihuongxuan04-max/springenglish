@@ -7,6 +7,8 @@ import {
   commentStatus,
   countLessonTypes,
   countRedo,
+  feedbackBySentence,
+  nextRedoDue,
   lessonType,
   lessonTypeLabels,
   parseLessonType,
@@ -23,6 +25,13 @@ type LessonRow = LessonContent & {
   speaking_comments: SpeakingComment[];
 };
 
+function RedoDue({ lesson }: { lesson: LessonRow }) {
+  const dueAt = nextRedoDue(
+    feedbackBySentence(lesson.speaking_comments, lesson.recordings),
+  );
+  return dueAt && <DueDate label="Hạn quay lại" dueAt={dueAt} />;
+}
+
 export default async function StudentSpeakingPage({
   searchParams,
 }: PageProps<"/student/speaking">) {
@@ -35,7 +44,7 @@ export default async function StudentSpeakingPage({
   const { data: lessons, error } = await supabase
     .from("lessons")
     .select(
-      "id, title, due_at, video_id, video_path, sentences, recordings(sentence, saved_at), speaking_comments(sentence, comment, rating, updated_at)",
+      "id, title, due_at, video_id, video_path, sentences, recordings(sentence, saved_at), speaking_comments(sentence, comment, rating, redo_due_at, updated_at)",
     )
     .eq("class_id", studentClass.id)
     .order("created_at", { ascending: false })
@@ -94,6 +103,7 @@ export default async function StudentSpeakingPage({
               )}
               {commentStatus(lesson.speaking_comments, lesson.recordings)}
             </span>
+            <RedoDue lesson={lesson} />
           </Link>
         ))}
       </div>

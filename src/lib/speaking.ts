@@ -119,16 +119,20 @@ export type SpeakingComment = {
   sentence: number;
   comment: string;
   rating: string | null;
+  redo_due_at: string | null;
   updated_at: string;
 };
 type Take = { sentence: number; saved_at: string };
 
 // retaken: học sinh đã quay bản mới sau khi được nhận xét
+// late: đã qua hạn quay lại mà chưa quay, hoặc quay sau hạn
 export type Feedback = {
   comment: string;
   rating: string | null;
   retaken: boolean;
   redo: boolean;
+  redoDue: string | null;
+  late: boolean;
 };
 
 export function feedbackBySentence(
@@ -136,13 +140,21 @@ export function feedbackBySentence(
   takes: Take[]
 ): Record<number, Feedback> {
   return Object.fromEntries(
-    comments.map(({ sentence, comment, rating, updated_at }) => {
+    comments.map(({ sentence, comment, rating, redo_due_at, updated_at }) => {
       const take = takes.find((item) => item.sentence === sentence);
       const retaken =
         take !== undefined && new Date(take.saved_at) > new Date(updated_at);
+      const doneAt = retaken ? new Date(take.saved_at) : new Date();
       return [
         sentence,
-        { comment, rating, retaken, redo: rating === NEEDS_REDO && !retaken },
+        {
+          comment,
+          rating,
+          retaken,
+          redo: rating === NEEDS_REDO && !retaken,
+          redoDue: redo_due_at,
+          late: redo_due_at !== null && doneAt > new Date(redo_due_at),
+        },
       ];
     })
   );
@@ -154,15 +166,26 @@ export function countRedo(comments: SpeakingComment[], takes: Take[]) {
   ).length;
 }
 
+// Hạn quay lại gần nhất trong các câu em còn phải quay lại
+export function nextRedoDue(feedback: Record<number, Feedback>) {
+  return (
+    Object.values(feedback)
+      .flatMap(({ redo, redoDue }) => (redo && redoDue ? [redoDue] : []))
+      .sort((a, b) => new Date(a).getTime() - new Date(b).getTime())[0] ?? null
+  );
+}
+
 // Phần viết thêm sau trạng thái bài nói trong danh sách
 export function commentStatus(comments: SpeakingComment[], takes: Take[]) {
   if (comments.length === 0) return "";
-  const redo = countRedo(comments, takes);
-  if (redo > 0) return `, cần quay lại ${redo} câu`;
-  const retaken = Object.values(feedbackBySentence(comments, takes)).some(
-    (item) => item.retaken
-  );
-  return retaken ? ", đã quay lại, chờ nhận xét" : ", đã nhận xét";
+  const feedback = Object.values(feedbackBySentence(comments, takes));
+  const redo = feedback.filter((item) => item.redo);
+  if (redo.length > 0) {
+    return `, cần quay lại ${redo.length} câu${redo.some((item) => item.late) ? ", đã quá hạn quay lại" : ""}`;
+  }
+  const retaken = feedback.filter((item) => item.retaken);
+  if (retaken.length === 0) return ", đã nhận xét";
+  return `, đã quay lại${retaken.some((item) => item.late) ? " trễ hạn" : ""}, chờ nhận xét`;
 }
 
 // Nháp ý tưởng của học sinh cho từng câu hỏi

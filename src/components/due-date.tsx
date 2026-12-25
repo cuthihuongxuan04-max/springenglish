@@ -1,9 +1,15 @@
 import { formatDateTime } from "@/lib/homework";
 
-export default function DueDate({ dueAt }: { dueAt: string }) {
+export default function DueDate({
+  dueAt,
+  label = "Hạn",
+}: {
+  dueAt: string;
+  label?: string;
+}) {
   return (
     <span className="block text-sm font-bold text-red-600">
-      Hạn {formatDateTime(dueAt)}
+      {label} {formatDateTime(dueAt)}
     </span>
   );
 }

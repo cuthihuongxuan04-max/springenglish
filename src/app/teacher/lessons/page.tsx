@@ -55,7 +55,7 @@ export default async function TeacherLessonsPage({
   const { data: lessons, error } = await supabase
     .from("lessons")
     .select(
-      "id, title, due_at, video_id, video_path, sentences, classes(class_members(count)), recordings(student_id, sentence, saved_at), speaking_comments(student_id, sentence, comment, rating, updated_at)"
+      "id, title, due_at, video_id, video_path, sentences, classes(class_members(count)), recordings(student_id, sentence, saved_at), speaking_comments(student_id, sentence, comment, rating, redo_due_at, updated_at)"
     )
     .eq("class_id", classRow.id)
     .order("created_at", { ascending: false })

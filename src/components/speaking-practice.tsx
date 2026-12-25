@@ -50,7 +50,7 @@ export default function SpeakingPractice({
   const [time, setTime] = useState(-1);
   const [phase, setPhase] = useState<Phase>({ name: "listening" });
   const [saved, setSaved] = useState(savedUrls);
-  const { feedback, redo, markRetaken } = useFeedback(savedFeedback);
+  const { feedback, redo, redoDue, markRetaken } = useFeedback(savedFeedback);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -168,7 +168,7 @@ export default function SpeakingPractice({
 
   return (
     <div ref={top} className="flex scroll-mt-4 flex-col gap-4">
-      <RedoList places={redo} word="Câu" />
+      <RedoList places={redo} dueAt={redoDue} word="Câu" />
       <div className="mx-auto w-full max-w-3xl">
         <LessonVideo
           ref={player}

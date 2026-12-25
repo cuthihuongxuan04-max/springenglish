@@ -2259,16 +2259,22 @@ create table if not exists public.speaking_comments (
   primary key (lesson_id, student_id, sentence)
 );
 
+-- Hạn quay lại video, chỉ có ở câu bị chấm needs_improvement
+alter table public.speaking_comments add column if not exists redo_due_at timestamptz;
+
 create index if not exists speaking_comments_student_id_idx
   on public.speaking_comments (student_id);
 
 drop function if exists public.save_speaking_comment(uuid, uuid, text, text);
+drop function if exists public.save_speaking_comments(uuid, uuid, jsonb);
 
 -- p_answers: [{sentence, path, comment, rating}], path là bản quay giáo viên đang xem.
 -- Để trống cả lời và điểm là xóa nhận xét, trừ khi nhận xét đó dành cho bản quay cũ.
+-- p_redo_due_at: hạn chung cho các câu phải quay lại, đổi hạn thì học sinh được báo lại.
 -- Trả về các câu có nhận xét mới, để báo cho học sinh.
 create or replace function public.save_speaking_comments(
-  p_lesson_id uuid, p_student_id uuid, p_answers jsonb
+  p_lesson_id uuid, p_student_id uuid, p_answers jsonb,
+  p_redo_due_at timestamptz default null
 )
 returns integer[]
 language plpgsql
@@ -2281,6 +2287,7 @@ declare
   outdated boolean;
   same boolean;
   blank boolean;
+  redo_due timestamptz;
   changed integer[] := '{}';
   redo integer[] := '{}';
 begin
@@ -2305,8 +2312,10 @@ begin
     for update;
 
     blank := item.comment = '' and item.rating is null;
+    redo_due := case when item.rating = 'needs_improvement' then p_redo_due_at end;
     same := case when old.lesson_id is null then blank
-      else old.comment = item.comment and old.rating is not distinct from item.rating end;
+      else old.comment = item.comment and old.rating is not distinct from item.rating
+        and old.redo_due_at is not distinct from redo_due end;
     outdated := old.lesson_id is not null and take.saved_at > old.updated_at;
 
     -- Học sinh quay lại trong lúc giáo viên đang viết
@@ -2322,11 +2331,16 @@ begin
       continue;
     end if;
     continue when same and not outdated;
+    if redo_due <= now() then
+      raise exception 'REDO_DUE_PAST';
+    end if;
 
-    insert into public.speaking_comments (lesson_id, student_id, sentence, comment, rating)
-    values (p_lesson_id, p_student_id, item.sentence, item.comment, item.rating)
+    insert into public.speaking_comments
+      (lesson_id, student_id, sentence, comment, rating, redo_due_at)
+    values (p_lesson_id, p_student_id, item.sentence, item.comment, item.rating, redo_due)
     on conflict (lesson_id, student_id, sentence) do update
-      set comment = excluded.comment, rating = excluded.rating, updated_at = now();
+      set comment = excluded.comment, rating = excluded.rating,
+        redo_due_at = excluded.redo_due_at, updated_at = now();
     changed := changed || item.sentence;
     if item.rating = 'needs_improvement' then
       redo := redo || (item.sentence + 1);
@@ -2339,6 +2353,8 @@ begin
       case when cardinality(redo) > 0 then 'redo' else 'feedback' end,
       case when cardinality(redo) > 0 then
         'Em cần quay lại câu ' || array_to_string(redo, ', ') || ' bài ' || l.title
+          || coalesce(', hạn ' || to_char(
+            p_redo_due_at at time zone 'Asia/Ho_Chi_Minh', 'HH24:MI DD/MM/YYYY'), '')
       else 'Giáo viên đã nhận xét bài Luyện nói: ' || l.title end,
       '/student/speaking/' || l.id
     from public.lessons l where l.id = p_lesson_id;
@@ -2351,8 +2367,8 @@ alter table public.speaking_comments enable row level security;
 revoke all on public.speaking_comments from anon, authenticated;
 grant select on public.speaking_comments to authenticated;
 
-revoke execute on function public.save_speaking_comments(uuid, uuid, jsonb) from public, anon;
-grant execute on function public.save_speaking_comments(uuid, uuid, jsonb) to authenticated;
+revoke execute on function public.save_speaking_comments(uuid, uuid, jsonb, timestamptz) from public, anon;
+grant execute on function public.save_speaking_comments(uuid, uuid, jsonb, timestamptz) to authenticated;
 
 drop policy if exists "Staff and self can view speaking comments" on public.speaking_comments;
 create policy "Staff and self can view speaking comments"

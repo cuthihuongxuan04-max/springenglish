@@ -42,7 +42,7 @@ function cleanText(text: string) {
     .trim();
 }
 
-function readCues(text: string): Sentence[] {
+export function readCues(text: string): Sentence[] {
   const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).map((l) => l.trim());
   const cues: Sentence[] = [];
 
@@ -134,7 +134,10 @@ export function parseSubtitles(text: string): Sentence[] {
     }
   }
   if (open) sentences.push(open);
+  return addTails(sentences);
+}
 
+function addTails(sentences: Sentence[]) {
   return sentences.map((sentence, index) => {
     const next = sentences[index + 1];
     const tail = sentence.end + TAIL_SECONDS;
@@ -144,6 +147,140 @@ export function parseSubtitles(text: string): Sentence[] {
       end: round(next ? Math.max(sentence.end, Math.min(tail, next.start)) : tail),
     };
   });
+}
+
+// Mỗi lần gửi AI một đoạn chừng này hình
+export const FRAMES_PER_CALL = 80;
+
+// AI đọc từng đoạn video riêng, nên phụ đề nằm vắt qua hai đoạn sẽ bị đọc thành hai lần.
+// times: giờ của mọi hình đã gửi, phụ đề còn hiện tới hình kế tiếp.
+export function joinReadCues(
+  cues: { text: string; from: number; to: number }[],
+  times: number[],
+  step: number,
+): Sentence[] {
+  const joined: Sentence[] = [];
+  for (const { text, from, to } of cues.toSorted((a, b) => a.from - b.from)) {
+    const clean = cleanText(text);
+    if (!clean) continue;
+    const end = times.find((time) => time > to) ?? to + step;
+    const before = joined.at(-1);
+    if (before && before.text === clean && from - before.end <= step) {
+      before.end = Math.max(before.end, end);
+      continue;
+    }
+    if (before) before.end = Math.min(before.end, Math.max(from, before.start + 0.1));
+    joined.push({ text: clean, start: from, end: Math.max(end, from + 0.1) });
+  }
+  return joined;
+}
+
+const plainWord = (word: string) =>
+  word.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+// AI lỡ bỏ sót vài từ thì dò tiếp trong chừng này từ kế sau
+const LOOK_AHEAD = 12;
+const MIN_MATCHED = 0.7;
+
+// Tìm giờ cho các câu AI vừa tách bằng cách dò từng từ trong phụ đề gốc. Trả về null khi
+// câu của AI không khớp với phụ đề.
+export function timeSentences(
+  cues: Sentence[],
+  texts: string[],
+): Sentence[] | null {
+  const words = cues.flatMap(({ text, start, end }) => {
+    const perCharacter = (end - start) / text.length;
+    let offset = 0;
+    return text.split(" ").map((word) => {
+      const from = start + offset * perCharacter;
+      offset += word.length + 1;
+      return {
+        word: plainWord(word),
+        start: from,
+        end: Math.min(end, from + word.length * perCharacter),
+      };
+    });
+  });
+  const spoken = words.filter(({ word }) => word);
+  const sentences: Sentence[] = [];
+  let next = 0;
+  let matched = 0;
+  for (const raw of texts) {
+    const text = raw.replace(/\s+/g, " ").trim();
+    let first: number | undefined;
+    for (const word of text.split(" ").map(plainWord)) {
+      if (!word) continue;
+      const found = spoken
+        .slice(next, next + LOOK_AHEAD)
+        .findIndex((item) => item.word === word);
+      if (found < 0) continue;
+      next += found + 1;
+      matched++;
+      first ??= next - 1;
+    }
+    if (first === undefined) continue;
+    sentences.push({
+      text,
+      start: spoken[first].start,
+      end: spoken[next - 1].end,
+    });
+  }
+  if (sentences.length === 0 || matched < spoken.length * MIN_MATCHED) return null;
+  return addTails(sentences);
+}
+
+export type Loudness = { levels: number[]; step: number };
+
+const SEARCH_SECONDS = 0.5;
+const MIN_PIECE_SECONDS = 0.4;
+
+// Phụ đề hiện sớm hay muộn hơn tiếng nói một chút, nên dời chỗ cắt tới lúc im nhất gần đó
+export function cutAtSilence(
+  sentences: Sentence[],
+  { levels, step }: Loudness,
+): Sentence[] {
+  const loud = levels.toSorted((a, b) => a - b)[Math.floor(levels.length * 0.9)];
+  if (!loud) return sentences;
+  const quietest = (from: number, to: number, near: number) => {
+    let best = near;
+    let lowest = Infinity;
+    const last = Math.min(Math.floor(to / step), levels.length - 1);
+    for (let i = Math.max(0, Math.ceil(from / step)); i <= last; i++) {
+      // Trung bình 5 mức để không cắt vào khe rất ngắn giữa hai âm
+      const around = levels.slice(Math.max(0, i - 2), i + 3);
+      const level = around.reduce((sum, item) => sum + item, 0) / around.length;
+      const score = level / loud + 0.1 * Math.abs(i * step - near);
+      if (score < lowest) {
+        lowest = score;
+        best = i * step;
+      }
+    }
+    return round(best);
+  };
+
+  const cut = sentences.map((item) => ({ ...item }));
+  cut.forEach((item, index) => {
+    const before = cut[index - 1];
+    const from = item.start - SEARCH_SECONDS;
+    const to = Math.min(item.start + SEARCH_SECONDS, item.end - MIN_PIECE_SECONDS);
+    if (before && item.start - before.end < SEARCH_SECONDS) {
+      const near = (before.end + item.start) / 2;
+      const place = quietest(
+        Math.max(before.end - SEARCH_SECONDS, before.start + MIN_PIECE_SECONDS),
+        to,
+        near,
+      );
+      before.end = place;
+      item.start = place;
+      return;
+    }
+    if (before) {
+      before.end = quietest(before.end, before.end + SEARCH_SECONDS, before.end);
+    }
+    item.start = quietest(Math.max(from, before?.end ?? 0), to, item.start);
+  });
+  const last = cut.at(-1);
+  if (last) last.end = quietest(last.end, last.end + SEARCH_SECONDS, last.end);
+  return cut;
 }
 
 // Nhận link YouTube các kiểu (watch, youtu.be, shorts, embed) hoặc mã video

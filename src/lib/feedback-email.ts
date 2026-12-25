@@ -1,3 +1,4 @@
+import { formatDateTime } from "@/lib/homework";
 import { shortName } from "@/lib/progress";
 import { NEEDS_REDO, ratingLabels } from "@/lib/speaking";
 
@@ -15,12 +16,14 @@ export function feedbackEmail({
   className,
   title,
   answers,
+  redoDue,
   url,
 }: {
   fullName: string | null | undefined;
   className: string;
   title: string;
   answers: AnswerFeedback[];
+  redoDue: string | null;
   url: string | null;
 }) {
   const redo = answers.filter(({ rating }) => rating === NEEDS_REDO);
@@ -44,6 +47,7 @@ export function feedbackEmail({
       ...(redo.length > 0
         ? [
             `Em cần quay lại: ${redo.map(({ label }) => label).join(", ")}.`,
+            ...(redoDue ? [`Hạn quay lại: ${formatDateTime(redoDue)}`] : []),
             "Em đọc nhận xét, luyện lại rồi quay video mới nhé.",
           ]
         : []),

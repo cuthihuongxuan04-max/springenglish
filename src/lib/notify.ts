@@ -95,7 +95,8 @@ export async function notifyFeedback(
   supabase: SupabaseClient,
   studentId: string,
   lesson: { id: string; classId: string; title: string },
-  answers: AnswerFeedback[]
+  answers: AnswerFeedback[],
+  redoDue: string | null
 ): Promise<EmailResult> {
   const account = mailAccount();
   if (!account) return "off";
@@ -118,6 +119,7 @@ export async function notifyFeedback(
       className: data.classes.name,
       title: lesson.title,
       answers,
+      redoDue,
       url: origin && `${origin}/student/speaking/${lesson.id}`,
     });
     await sendMail({ to: [email], ...mail }, account);

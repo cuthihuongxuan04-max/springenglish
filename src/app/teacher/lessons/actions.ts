@@ -12,11 +12,14 @@ import {
 } from "@/lib/notify";
 import {
   answerLabel,
+  NEEDS_REDO,
   ratingLabels,
   type LessonContent,
   type Question,
 } from "@/lib/speaking";
-import { youTubeId, type Sentence } from "@/lib/subtitles";
+import { aiGradingEnabled } from "@/lib/homework-ai";
+import { splitCues } from "@/lib/subtitle-ai";
+import { timeSentences, youTubeId, type Sentence } from "@/lib/subtitles";
 
 type LessonInput = {
   lessonId: string | null;
@@ -92,6 +95,36 @@ export async function saveLesson(input: LessonInput): Promise<{
   return { id: data, email };
 }
 
+const MAX_CUES = 1500;
+const MAX_SUBTITLE_LENGTH = 40_000;
+
+// AI ghép các dòng phụ đề thành câu trọn ý, dài vừa đủ để học sinh nói lại
+export async function splitSentences(
+  cues: Sentence[],
+): Promise<{ error?: string; sentences?: Sentence[] }> {
+  await requireArea("teacher");
+  if (!aiGradingEnabled()) return { error: "Web chưa cài AI." };
+  const lines = cues.slice(0, MAX_CUES + 1).map(({ text, start, end }) => ({
+    text: String(text),
+    start: Number(start),
+    end: Number(end),
+  }));
+  if (
+    lines.length === 0 ||
+    lines.length > MAX_CUES ||
+    lines.reduce((sum, { text }) => sum + text.length, 0) > MAX_SUBTITLE_LENGTH
+  ) {
+    return { error: "Phụ đề dài quá, bạn chia video thành nhiều phần nhé." };
+  }
+  try {
+    const sentences = timeSentences(lines, await splitCues(lines));
+    if (sentences) return { sentences };
+  } catch (error) {
+    console.error("AI không tách được câu:", error);
+  }
+  return { error: "AI chưa tách được câu, bạn thử lại sau ít phút nhé." };
+}
+
 // Form có mỗi câu một bộ sentence, path, comment, rating theo cùng thứ tự
 export async function saveSpeakingComments(
   formData: FormData
@@ -116,12 +149,25 @@ export async function saveSpeakingComments(
   ) {
     return { error: "Mức điểm không đúng, bạn chọn lại nhé." };
   }
+  // Một hạn chung cho mọi câu em phải quay lại
+  let redoDue: string | null = null;
+  if (answers.some(({ rating }) => rating === NEEDS_REDO)) {
+    const due = fromInputTime(String(formData.get("redoDue") ?? ""));
+    if (Number.isNaN(due.getTime())) {
+      return { error: "Bạn chưa chọn hạn quay lại video." };
+    }
+    redoDue = due.toISOString();
+  }
 
   const { data, error } = await supabase.rpc("save_speaking_comments", {
     p_lesson_id: lessonId,
     p_student_id: studentId,
     p_answers: answers,
+    p_redo_due_at: redoDue,
   });
+  if (error?.message.includes("REDO_DUE_PAST")) {
+    return { error: "Hạn quay lại phải sau thời điểm hiện tại." };
+  }
   if (error) {
     return {
       error: error.message.includes("RECORDING_CHANGED")
@@ -156,7 +202,8 @@ export async function saveSpeakingComments(
         text: lesson.sentences[sentence].text,
         comment,
         rating,
-      }))
+      })),
+    redoDue
   );
   return { success: feedbackNotes[email] };
 }

@@ -1,3 +1,4 @@
+import DueDate from "@/components/due-date";
 import { ratingLabels, type Feedback } from "@/lib/speaking";
 
 // Nhận xét của giáo viên cho một câu, hiện ngay dưới câu đó
@@ -27,7 +28,14 @@ export default function FeedbackNote({
 export function RedoNote({ feedback }: { feedback: Feedback }) {
   if (feedback.redo) {
     return (
-      <p className="text-sm font-bold text-red-600">Em cần quay lại câu này.</p>
+      <div>
+        <p className="text-sm font-bold text-red-600">
+          Em cần quay lại câu này.
+        </p>
+        {feedback.redoDue && (
+          <DueDate label="Hạn quay lại" dueAt={feedback.redoDue} />
+        )}
+      </div>
     );
   }
   return feedback.retaken ? (
