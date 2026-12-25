@@ -173,6 +173,10 @@ const letters = (text: string) =>
 // Hai lần đọc cùng một phụ đề có thể lệch nhau vài chữ. So theo từng cặp chữ cái liền nhau.
 function sameSubtitle(a: string, b: string) {
   if (a === b || a.startsWith(b) || b.startsWith(a)) return true;
+  // Có hình chỉ đọc được một trong hai dòng của phụ đề
+  if (Math.min(a.length, b.length) >= 6 && (a.includes(b) || b.includes(a))) {
+    return true;
+  }
   const pairs = (text: string) =>
     Array.from({ length: text.length - 1 }, (_, i) => text.slice(i, i + 2));
   const left = pairs(b);
@@ -185,6 +189,9 @@ function sameSubtitle(a: string, b: string) {
   }
   return (2 * shared) / Math.max(1, a.length + b.length - 2) > 0.7;
 }
+
+export const isSameText = (a: string, b: string) =>
+  letters(a) !== "" && sameSubtitle(letters(a), letters(b));
 
 // Lấy cách đọc ít từ lạ và gặp nhiều nhất. Phụ đề hiện dần từng chữ thì chỉ xét các bản đầy đủ.
 function bestText(readings: Reading[]) {
@@ -200,6 +207,12 @@ function bestText(readings: Reading[]) {
   return [...votes].sort((a, b) => b[1] - a[1])[0][0];
 }
 
+// So với bản đầy đủ nhất, vì bản đọc sót chỉ còn một từ thì giống cả dòng trước lẫn dòng sau
+const fullest = (group: Reading[]) =>
+  group
+    .map(({ text }) => letters(text))
+    .reduce((a, b) => (b.length > a.length ? b : a));
+
 // Gom các hình liên tiếp có cùng phụ đề thành một dòng có giờ bắt đầu và kết thúc
 export function groupReadings(readings: Reading[], step: number): Sentence[] {
   const groups: Reading[][] = [];
@@ -208,12 +221,14 @@ export function groupReadings(readings: Reading[], step: number): Sentence[] {
     if (!now) continue;
     const last = groups.at(-1);
     const before = last?.at(-1);
-    // Lỡ không đọc được một hình ở giữa thì vẫn là cùng một dòng
+    // Lỡ không đọc được một hình ở giữa thì vẫn là cùng một dòng. Lời dài mà y hệt thì
+    // sót vài hình cũng vậy.
+    const gap = now.length >= 20 ? step * 4 : step * 2;
     if (
       last &&
       before &&
-      reading.time - before.time <= step * 2 + 0.01 &&
-      sameSubtitle(letters(before.text), now)
+      reading.time - before.time <= gap + 0.01 &&
+      sameSubtitle(fullest(last), now)
     ) {
       last.push(reading);
     } else {
@@ -255,78 +270,15 @@ export function cutLongSentences(sentences: Sentence[]): Sentence[] {
       Math.abs(place.index - words.length / 2) - (place.comma ? 3 : 0);
     const { index } = places.sort((a, b) => off(a) - off(b))[0];
     const first = words.slice(0, index).join(" ");
-    const middle =
+    const middle = round(
       sentence.start +
-      ((sentence.end - sentence.start) * first.length) / sentence.text.length;
+        ((sentence.end - sentence.start) * first.length) / sentence.text.length,
+    );
     return cutLongSentences([
       { text: first, start: sentence.start, end: middle },
       { text: words.slice(index).join(" "), start: middle, end: sentence.end },
     ]);
   });
-}
-
-export type Loudness = { levels: number[]; step: number };
-
-const SEARCH_SECONDS = 0.5;
-const MIN_PIECE_SECONDS = 0.4;
-
-// Phụ đề hiện sớm hay muộn hơn tiếng nói một chút, nên dời chỗ cắt tới lúc im nhất gần đó
-export function cutAtSilence(
-  sentences: Sentence[],
-  { levels, step }: Loudness,
-): Sentence[] {
-  const loud = levels.toSorted((a, b) => a - b)[
-    Math.floor(levels.length * 0.9)
-  ];
-  if (!loud) return sentences;
-  const quietest = (from: number, to: number, near: number) => {
-    let best = near;
-    let lowest = Infinity;
-    const last = Math.min(Math.floor(to / step), levels.length - 1);
-    for (let i = Math.max(0, Math.ceil(from / step)); i <= last; i++) {
-      // Trung bình 5 mức để không cắt vào khe rất ngắn giữa hai âm
-      const around = levels.slice(Math.max(0, i - 2), i + 3);
-      const level = around.reduce((sum, item) => sum + item, 0) / around.length;
-      const score = level / loud + 0.1 * Math.abs(i * step - near);
-      if (score < lowest) {
-        lowest = score;
-        best = i * step;
-      }
-    }
-    return round(best);
-  };
-
-  const cut = sentences.map((item) => ({ ...item }));
-  cut.forEach((item, index) => {
-    const before = cut[index - 1];
-    const from = item.start - SEARCH_SECONDS;
-    const to = Math.min(
-      item.start + SEARCH_SECONDS,
-      item.end - MIN_PIECE_SECONDS,
-    );
-    if (before && item.start - before.end < SEARCH_SECONDS) {
-      const near = (before.end + item.start) / 2;
-      const place = quietest(
-        Math.max(before.end - SEARCH_SECONDS, before.start + MIN_PIECE_SECONDS),
-        to,
-        near,
-      );
-      before.end = place;
-      item.start = place;
-      return;
-    }
-    if (before) {
-      before.end = quietest(
-        before.end,
-        before.end + SEARCH_SECONDS,
-        before.end,
-      );
-    }
-    item.start = quietest(Math.max(from, before?.end ?? 0), to, item.start);
-  });
-  const last = cut.at(-1);
-  if (last) last.end = quietest(last.end, last.end + SEARCH_SECONDS, last.end);
-  return cut;
 }
 
 // Nhận link YouTube các kiểu (watch, youtu.be, shorts, embed) hoặc mã video

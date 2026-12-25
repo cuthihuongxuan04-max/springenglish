@@ -297,6 +297,22 @@ begin
 end;
 $$;
 
+-- Học sinh thôi học: chỉ rời lớp. Bài làm, điểm, điểm danh và học phí đã đóng vẫn được giữ,
+-- nên em vào lại lớp bằng mã thì thấy đủ như cũ.
+create or replace function public.remove_student(p_class_id uuid, p_student_id uuid)
+returns void
+language plpgsql
+security definer set search_path = ''
+as $$
+begin
+  if not public.is_class_teacher(p_class_id) then
+    raise exception 'NOT_CLASS_TEACHER';
+  end if;
+  delete from public.class_members
+  where class_id = p_class_id and student_id = p_student_id;
+end;
+$$;
+
 -- ===== Phân quyền: chỉ được đọc; mọi thay đổi đi qua các hàm ở trên =====
 alter table public.profiles enable row level security;
 alter table public.classes enable row level security;
@@ -314,6 +330,7 @@ revoke execute on function
   public.join_class(text),
   public.join_as_assistant(text),
   public.remove_assistant(uuid, uuid),
+  public.remove_student(uuid, uuid),
   public.is_class_teacher(uuid),
   public.is_class_staff(uuid),
   public.is_my_assistant(uuid),
@@ -325,6 +342,7 @@ grant execute on function
   public.join_class(text),
   public.join_as_assistant(text),
   public.remove_assistant(uuid, uuid),
+  public.remove_student(uuid, uuid),
   public.is_class_teacher(uuid),
   public.is_class_staff(uuid),
   public.is_my_assistant(uuid),

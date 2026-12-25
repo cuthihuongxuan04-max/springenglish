@@ -3,13 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { videoUrl, VideoError } from "@/lib/lesson-video";
 import type { VideoSource } from "@/lib/speaking";
-import {
-  cutAtSilence,
-  cutLongSentences,
-  joinCues,
-  type Sentence,
-} from "@/lib/subtitles";
-import { readLoudness, readVideoSubtitles } from "@/lib/video-frames";
+import { cutLongSentences, joinCues, type Sentence } from "@/lib/subtitles";
+import { readVideoSubtitles } from "@/lib/video-frames";
 
 const failed = "Có lỗi xảy ra, vui lòng thử lại.";
 
@@ -60,9 +55,7 @@ export default function AutoSplit({
         );
       }
       const sentences = cutLongSentences(joinCues(cues));
-      const loudness = await readLoudness(file);
-      signal.throwIfAborted();
-      onDone(loudness ? cutAtSilence(sentences, loudness) : sentences);
+      onDone(sentences);
       setMessage({
         success: `Đã tách ${sentences.length} câu. Máy có thể đọc sai vài chữ, bạn xem lại lời và bấm Nghe từng câu bên dưới nhé.`,
       });
@@ -80,8 +73,9 @@ export default function AutoSplit({
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-foreground/70">
-        Máy đọc phụ đề tiếng Anh trên hình rồi tự chia thành từng câu, miễn phí.
-        Video tối đa 10 phút, thường chờ ít hơn độ dài video.
+        Máy chỉ đọc phụ đề tiếng Anh trên hình rồi tự chia thành từng câu, bỏ
+        qua tên người, logo và tiếng nền. Miễn phí. Video tối đa 10 phút, thường
+        chờ ít hơn độ dài video.
       </p>
       <div className="flex flex-wrap items-center gap-3">
         <button

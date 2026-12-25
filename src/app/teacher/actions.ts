@@ -49,7 +49,7 @@ export async function setClassGrade(formData: FormData): Promise<FormState> {
 
 export async function joinAsAssistant(
   _state: FormState,
-  formData: FormData
+  formData: FormData,
 ): Promise<FormState> {
   const { supabase } = await requireArea("teacher");
 
@@ -82,4 +82,20 @@ export async function removeAssistant(formData: FormData): Promise<FormState> {
 
   revalidatePath(`/teacher/classes/${classId}`);
   return { success: "Đã xóa trợ giảng khỏi lớp." };
+}
+
+export async function removeStudent(
+  classId: string,
+  studentId: string,
+): Promise<FormState> {
+  const { supabase } = await requireArea("teacher");
+  const { error } = await supabase.rpc("remove_student", {
+    p_class_id: classId,
+    p_student_id: studentId,
+  });
+  if (error) {
+    return { error: "Không xóa được học sinh, vui lòng thử lại." };
+  }
+  revalidatePath("/teacher", "layout");
+  return {};
 }

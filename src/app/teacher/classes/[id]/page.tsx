@@ -4,6 +4,7 @@ import ActionForm from "@/components/action-form";
 import GradeSelect from "@/components/grade-select";
 import ClassNav from "@/components/class-nav";
 import PageShell from "@/components/page-shell";
+import RemoveStudent from "@/components/remove-student";
 import { requireArea } from "@/lib/auth";
 import {
   classStats,
@@ -25,6 +26,9 @@ type Member = {
   joined_at: string;
   profiles: { full_name: string | null; email: string | null } | null;
 };
+
+const nameOf = ({ profiles }: Member) =>
+  profiles?.full_name ?? profiles?.email ?? "học sinh này";
 
 function score(value: number | null | undefined) {
   return value === null || value === undefined ? "–" : formatScore(value);
@@ -115,47 +119,9 @@ export default async function ClassPage({
               Không tải được thống kê, vui lòng tải lại trang.
             </p>
           )}
-          {data && members.length > 0 && (
-            <section className="mb-8">
-              <h2 className="mb-3 font-medium">Thống kê cả lớp</h2>
-              <dl className="grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-3">
-                {[
-                  {
-                    label: "Hoàn thành BTVN",
-                    value: percent(overall),
-                    note: `${overall.homeworkSubmitted}/${overall.homeworkTotal} lượt nộp bài`,
-                  },
-                  {
-                    label: "Điểm BTVN trung bình",
-                    value: score(overall.homeworkAverage),
-                    note: "thang 10",
-                  },
-                  {
-                    label: "Điểm mini test trung bình",
-                    value: score(overall.testAverage),
-                    note: "thang 10",
-                  },
-                ].map((item) => (
-                  <div
-                    key={item.label}
-                    className="rounded-2xl bg-background px-4 py-3"
-                  >
-                    <dt className="text-sm text-foreground/70">{item.label}</dt>
-                    <dd>
-                      <span className="block text-2xl font-semibold text-accent-dark">
-                        {item.value}
-                      </span>
-                      <span className="text-sm text-foreground/70">
-                        {item.note}
-                      </span>
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-          )}
-
-          <h2 className="mb-1 font-medium">Học sinh ({members.length})</h2>
+          <h2 className="mb-1 font-medium">
+            Danh sách học sinh ({members.length})
+          </h2>
           {members.length === 0 ? (
             <p className="text-sm text-foreground/70">
               Chưa có học sinh nào tham gia lớp.
@@ -175,6 +141,13 @@ export default async function ClassPage({
                       <span className="text-foreground/70">
                         {member.profiles.email}
                       </span>
+                    )}
+                    {isTeacher && (
+                      <RemoveStudent
+                        classId={id}
+                        studentId={member.student_id}
+                        name={nameOf(member)}
+                      />
                     )}
                   </span>
                   {bank && (
@@ -241,6 +214,13 @@ export default async function ClassPage({
                               { timeZone: "Asia/Ho_Chi_Minh" },
                             )}
                           </span>
+                          {isTeacher && (
+                            <RemoveStudent
+                              classId={id}
+                              studentId={member.student_id}
+                              name={nameOf(member)}
+                            />
+                          )}
                         </td>
                         <td className="px-2 py-3 text-right tabular-nums">
                           <span className="block font-medium">
@@ -265,6 +245,45 @@ export default async function ClassPage({
                 </tbody>
               </table>
             </>
+          )}
+          {data && members.length > 0 && (
+            <section className="mt-8">
+              <h2 className="mb-3 font-medium">Thống kê cả lớp</h2>
+              <dl className="grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-3">
+                {[
+                  {
+                    label: "Hoàn thành BTVN",
+                    value: percent(overall),
+                    note: `${overall.homeworkSubmitted}/${overall.homeworkTotal} lượt nộp bài`,
+                  },
+                  {
+                    label: "Điểm BTVN trung bình",
+                    value: score(overall.homeworkAverage),
+                    note: "thang 10",
+                  },
+                  {
+                    label: "Điểm mini test trung bình",
+                    value: score(overall.testAverage),
+                    note: "thang 10",
+                  },
+                ].map((item) => (
+                  <div
+                    key={item.label}
+                    className="rounded-2xl bg-background px-4 py-3"
+                  >
+                    <dt className="text-sm text-foreground/70">{item.label}</dt>
+                    <dd>
+                      <span className="block text-2xl font-semibold text-accent-dark">
+                        {item.value}
+                      </span>
+                      <span className="text-sm text-foreground/70">
+                        {item.note}
+                      </span>
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
           )}
         </>
       )}
