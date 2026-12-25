@@ -4,9 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 
 export async function requireArea(area: Area) {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { data } = await supabase.auth.getClaims();
+  const user = data?.claims;
 
   if (!user) {
     redirect(`/${area}/login`);
@@ -15,7 +14,7 @@ export async function requireArea(area: Area) {
   const { data: profile } = await supabase
     .from("profiles")
     .select("role, full_name")
-    .eq("id", user.id)
+    .eq("id", user.sub)
     .single();
 
   const role = toRole(profile?.role);
@@ -26,7 +25,7 @@ export async function requireArea(area: Area) {
   return {
     supabase,
     role,
-    userId: user.id,
+    userId: user.sub,
     displayName: profile?.full_name ?? user.email,
   };
 }

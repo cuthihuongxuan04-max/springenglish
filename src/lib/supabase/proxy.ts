@@ -25,7 +25,8 @@ export async function updateSession(request: NextRequest) {
     }
   );
 
-  await supabase.auth.getUser();
+  // Gia hạn đăng nhập khi sắp hết giờ. Chữ ký được kiểm tra ngay tại đây, khỏi hỏi Supabase.
+  await supabase.auth.getClaims();
 
   return supabaseResponse;
 }
