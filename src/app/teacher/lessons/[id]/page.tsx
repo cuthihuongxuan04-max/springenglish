@@ -14,7 +14,6 @@ import { TakeVideo } from "@/components/take-video";
 import { requireArea } from "@/lib/auth";
 import { fromInputTime, toInputTime } from "@/lib/dates";
 import { HOMEWORK_BUCKET } from "@/lib/homework";
-import { aiGradingEnabled } from "@/lib/homework-ai";
 import { emailNotes } from "@/lib/notify";
 import {
   answerLabel,
@@ -35,9 +34,6 @@ import {
   type SpeakingNote,
 } from "@/lib/speaking";
 import { saveSpeakingComments } from "../actions";
-
-// Chờ AI tách câu
-export const maxDuration = 120;
 
 type LessonDetail = LessonContent & {
   id: string;
@@ -358,7 +354,6 @@ export default async function TeacherLessonPage({
             />
           ) : (
             <LessonEditor
-              aiEnabled={aiGradingEnabled()}
               classId={lesson.class_id}
               lesson={{
                 id: lesson.id,

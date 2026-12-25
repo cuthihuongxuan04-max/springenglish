@@ -17,9 +17,7 @@ import {
   type LessonContent,
   type Question,
 } from "@/lib/speaking";
-import { aiGradingEnabled } from "@/lib/homework-ai";
-import { splitCues } from "@/lib/subtitle-ai";
-import { timeSentences, youTubeId, type Sentence } from "@/lib/subtitles";
+import { youTubeId, type Sentence } from "@/lib/subtitles";
 
 type LessonInput = {
   lessonId: string | null;
@@ -41,7 +39,8 @@ export async function saveLesson(input: LessonInput): Promise<{
   const { supabase } = await requireArea("teacher");
   const title = String(input.title).trim();
   const { video } = input;
-  const videoId = video && "link" in video ? youTubeId(String(video.link)) : null;
+  const videoId =
+    video && "link" in video ? youTubeId(String(video.link)) : null;
   const videoPath = video && "path" in video ? String(video.path) : null;
   if (!title || title.length > 200) {
     return { error: "Tên bài cần có từ 1 đến 200 ký tự." };
@@ -70,7 +69,8 @@ export async function saveLesson(input: LessonInput): Promise<{
   if (error) {
     if (error.message.includes("HAS_RECORDINGS")) {
       return {
-        error: "Đã có học sinh nộp bài nói nên không thêm bớt được câu, chỉ sửa được nội dung từng câu.",
+        error:
+          "Đã có học sinh nộp bài nói nên không thêm bớt được câu, chỉ sửa được nội dung từng câu.",
       };
     }
     if (error.message.includes("INVALID_SENTENCES")) {
@@ -95,45 +95,15 @@ export async function saveLesson(input: LessonInput): Promise<{
   return { id: data, email };
 }
 
-const MAX_CUES = 1500;
-const MAX_SUBTITLE_LENGTH = 40_000;
-
-// AI ghép các dòng phụ đề thành câu trọn ý, dài vừa đủ để học sinh nói lại
-export async function splitSentences(
-  cues: Sentence[],
-): Promise<{ error?: string; sentences?: Sentence[] }> {
-  await requireArea("teacher");
-  if (!aiGradingEnabled()) return { error: "Web chưa cài AI." };
-  const lines = cues.slice(0, MAX_CUES + 1).map(({ text, start, end }) => ({
-    text: String(text),
-    start: Number(start),
-    end: Number(end),
-  }));
-  if (
-    lines.length === 0 ||
-    lines.length > MAX_CUES ||
-    lines.reduce((sum, { text }) => sum + text.length, 0) > MAX_SUBTITLE_LENGTH
-  ) {
-    return { error: "Phụ đề dài quá, bạn chia video thành nhiều phần nhé." };
-  }
-  try {
-    const sentences = timeSentences(lines, await splitCues(lines));
-    if (sentences) return { sentences };
-  } catch (error) {
-    console.error("AI không tách được câu:", error);
-  }
-  return { error: "AI chưa tách được câu, bạn thử lại sau ít phút nhé." };
-}
-
 // Form có mỗi câu một bộ sentence, path, comment, rating theo cùng thứ tự
 export async function saveSpeakingComments(
-  formData: FormData
+  formData: FormData,
 ): Promise<FormState> {
   const { supabase } = await requireArea("teacher");
   const lessonId = String(formData.get("lessonId") ?? "");
   const studentId = String(formData.get("studentId") ?? "");
   const [paths, comments, ratings] = ["path", "comment", "rating"].map((name) =>
-    formData.getAll(name).map(String)
+    formData.getAll(name).map(String),
   );
   const answers = formData.getAll("sentence").map((sentence, index) => ({
     sentence: Number(sentence),
@@ -203,13 +173,13 @@ export async function saveSpeakingComments(
         comment,
         rating,
       })),
-    redoDue
+    redoDue,
   );
   return { success: feedbackNotes[email] };
 }
 
 export async function deleteLesson(
-  lessonId: string
+  lessonId: string,
 ): Promise<{ error?: string }> {
   const { supabase } = await requireArea("teacher");
   const { error } = await supabase.rpc("delete_lesson", {

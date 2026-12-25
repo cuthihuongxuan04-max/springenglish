@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Bộ đọc chữ Tesseract chép nguyên từ gói tesseract.js
+    "public/ocr/**",
   ]),
 ]);
 

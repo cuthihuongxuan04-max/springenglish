@@ -82,3 +82,27 @@ export async function lookUp(text: string): Promise<Entry | null> {
   }
   return null;
 }
+
+// Từ điển chỉ có từ cần học, nên các từ quá quen thuộc phải kê riêng ở đây
+const commonWords = new Set(
+  `the an and or but so if as at by for from in into of off on out over to up with about after again all also always am any are because been before being between both can could did do does down each even every few first get go got had has have he her here hers him his how is it its just let like lot many may me might more most much must my need never new next no nor not now oh ok okay one only other our own please really right said same see she should some still such than thank thanks that their them then there these they thing things this those three through time too two under until us very want was we well were what when where which while who whom whose why will without would yeah yes yet you your yours back way maybe hello hi hey bye wow don doesn didn isn aren wasn weren won wouldn couldn shouldn haven hasn hadn ll ve re gonna wanna`.split(
+    " ",
+  ),
+);
+
+// Đếm từ tiếng Anh quen và từ lạ. Từ lạ viết hoa thường là tên riêng nên không tính.
+export async function countWords(text: string) {
+  const words = text.split(/[^\p{L}]+/u).filter((word) => word.length > 1);
+  const found = await Promise.all(
+    words.map(
+      async (word) =>
+        commonWords.has(word.toLowerCase()) || Boolean(await lookUp(word)),
+    ),
+  );
+  return {
+    known: found.filter(Boolean).length,
+    strange: words.filter(
+      (word, index) => !found[index] && !/^\p{Lu}\p{Ll}/u.test(word),
+    ).length,
+  };
+}

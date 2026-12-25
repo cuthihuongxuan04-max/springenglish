@@ -2,12 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
-import {
-  deleteLesson,
-  saveLesson,
-  splitSentences,
-} from "@/app/teacher/lessons/actions";
-import AiSplit from "@/components/ai-split";
+import { deleteLesson, saveLesson } from "@/app/teacher/lessons/actions";
+import AutoSplit from "@/components/auto-split";
 import Field, { inputClass } from "@/components/field";
 import LessonVideo from "@/components/lesson-video";
 import type { PlayerHandle } from "@/components/youtube-player";
@@ -24,7 +20,6 @@ import type { VideoSource } from "@/lib/speaking";
 import {
   formatTime,
   parseSubtitles,
-  readCues,
   youTubeId,
   type Sentence,
 } from "@/lib/subtitles";
@@ -45,7 +40,6 @@ export default function LessonEditor({
   classId,
   lesson,
   hasRecordings = false,
-  aiEnabled,
 }: {
   classId: string;
   lesson?: {
@@ -57,7 +51,6 @@ export default function LessonEditor({
     sentences: Sentence[];
   };
   hasRecordings?: boolean;
-  aiEnabled: boolean;
 }) {
   const router = useRouter();
   const player = useRef<PlayerHandle>(null);
@@ -65,7 +58,7 @@ export default function LessonEditor({
   const [due, setDue] = useState(lesson ? toInputTime(lesson.dueAt) : "");
   const [fromFile, setFromFile] = useState(Boolean(lesson?.videoPath));
   const [link, setLink] = useState(
-    lesson?.videoId ? `https://youtu.be/${lesson.videoId}` : ""
+    lesson?.videoId ? `https://youtu.be/${lesson.videoId}` : "",
   );
   // Video vừa chọn từ máy, chỉ tải lên khi bấm lưu
   const [picked, setPicked] = useState<{ file: File; url: string }>();
@@ -77,10 +70,9 @@ export default function LessonEditor({
   const [subtitles, setSubtitles] = useState("");
   const [rows, setRows] = useState<Row[]>(toRows(lesson?.sentences ?? []));
   const [message, setMessage] = useState<{ error?: string; success?: string }>(
-    {}
+    {},
   );
   const [pending, startTransition] = useTransition();
-  const [splitting, startSplitting] = useTransition();
   const videoId = youTubeId(link);
   let source: VideoSource | null = null;
   if (!fromFile) source = videoId ? { youTubeId: videoId } : null;
@@ -89,7 +81,7 @@ export default function LessonEditor({
 
   function change(key: string, values: Partial<Sentence>) {
     setRows((before) =>
-      before.map((row) => (row.key === key ? { ...row, ...values } : row))
+      before.map((row) => (row.key === key ? { ...row, ...values } : row)),
     );
   }
 
@@ -99,8 +91,8 @@ export default function LessonEditor({
   }
 
   function splitSubtitles(text: string) {
-    const cues = readCues(text);
-    if (cues.length === 0) {
+    const sentences = parseSubtitles(text);
+    if (sentences.length === 0) {
       setMessage({
         error:
           "Không thấy thời gian trong phụ đề. Cần file .srt, .vtt hoặc bản chép lời có thời gian của YouTube.",
@@ -114,22 +106,7 @@ export default function LessonEditor({
       return;
     }
     setMessage({});
-    if (!aiEnabled) {
-      replaceRows(parseSubtitles(text));
-      return;
-    }
-    startSplitting(async () => {
-      // AI bận thì vẫn tách theo dấu câu như khi chưa có AI
-      const { sentences } = await splitSentences(cues).catch(() => ({
-        sentences: undefined,
-      }));
-      replaceRows(sentences ?? parseSubtitles(text));
-      setMessage(
-        sentences
-          ? { success: `AI đã tách ${sentences.length} câu.` }
-          : { error: "AI đang bận nên web tạm tách theo dấu câu." }
-      );
-    });
+    replaceRows(sentences);
   }
 
   async function pickVideo(original: File) {
@@ -142,11 +119,17 @@ export default function LessonEditor({
         // Nén ngay lúc chọn, để giờ từng câu được đánh dấu trên đúng bản học sinh sẽ xem
         compressing.current = new AbortController();
         setCompressed(0);
-        file = await compressVideo(url, setCompressed, compressing.current.signal);
+        file = await compressVideo(
+          url,
+          setCompressed,
+          compressing.current.signal,
+        );
         URL.revokeObjectURL(url);
         url = URL.createObjectURL(file);
         if (needsCompressing(file)) {
-          throw new VideoError("Video nén xong vẫn nặng quá 50 MB. Hãy cắt ngắn bớt.");
+          throw new VideoError(
+            "Video nén xong vẫn nặng quá 50 MB. Hãy cắt ngắn bớt.",
+          );
         }
       }
     } catch (error) {
@@ -181,7 +164,7 @@ export default function LessonEditor({
       ]);
     }
     setMarkFrom(
-      Math.max(markFrom, Math.round((now - REACTION_SECONDS) * 100) / 100)
+      Math.max(markFrom, Math.round((now - REACTION_SECONDS) * 100) / 100),
     );
   }
 
@@ -201,7 +184,7 @@ export default function LessonEditor({
   function splitAtCursor(index: number) {
     const row = rows[index];
     const input = document.getElementById(
-      `sentence-${row.key}`
+      `sentence-${row.key}`,
     ) as HTMLTextAreaElement;
     const first = row.text.slice(0, input.selectionStart).trim();
     const second = row.text.slice(input.selectionStart).trim();
@@ -214,9 +197,8 @@ export default function LessonEditor({
     setMessage({});
     const middle =
       Math.round(
-        (row.start +
-          ((row.end - row.start) * first.length) / row.text.length) *
-          100
+        (row.start + ((row.end - row.start) * first.length) / row.text.length) *
+          100,
       ) / 100;
     setRows([
       ...rows.slice(0, index),
@@ -389,14 +371,13 @@ export default function LessonEditor({
           <p className="font-medium">Cách 1: Phụ đề đã hiện sẵn trong video</p>
           {"youTubeId" in source ? (
             <p className="text-sm text-foreground/70">
-              AI không xem được video YouTube. Bạn dán bản chép lời vào Cách 2,
-              hoặc tải video từ máy lên.
+              Web không đọc được hình của video YouTube. Bạn dán bản chép lời
+              vào Cách 2, hoặc tải video từ máy lên.
             </p>
           ) : (
-            <AiSplit
+            <AutoSplit
               key={"path" in source ? source.path : source.url}
               source={source}
-              enabled={aiEnabled}
               replacing={rows.length > 0}
               onDone={replaceRows}
             />
@@ -436,7 +417,9 @@ export default function LessonEditor({
               value={subtitles}
               onChange={(event) => setSubtitles(event.target.value)}
               rows={5}
-              placeholder={"0:01\nHello everyone.\n0:04\nWelcome to my channel."}
+              placeholder={
+                "0:01\nHello everyone.\n0:04\nWelcome to my channel."
+              }
               className={inputClass}
             />
           </Field>
@@ -447,21 +430,16 @@ export default function LessonEditor({
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
-              disabled={!subtitles.trim() || splitting}
+              disabled={!subtitles.trim()}
               onClick={() => splitSubtitles(subtitles)}
               className="rounded-full bg-accent-dark px-5 py-3 text-sm font-medium text-white disabled:opacity-60"
             >
-              {splitting
-                ? "AI đang tách câu..."
-                : aiEnabled
-                  ? "Để AI tách câu"
-                  : "Tách câu"}
+              Tách câu
             </button>
             <input
               type="file"
               accept=".srt,.vtt,.txt"
               aria-label="Chọn file phụ đề"
-              disabled={splitting}
               className="min-w-0 text-sm"
               onChange={async (event) => {
                 const input = event.currentTarget;
@@ -517,7 +495,9 @@ export default function LessonEditor({
                         step={0.1}
                         value={Number.isNaN(row[name]) ? "" : row[name]}
                         onChange={(event) =>
-                          change(row.key, { [name]: event.target.valueAsNumber })
+                          change(row.key, {
+                            [name]: event.target.valueAsNumber,
+                          })
                         }
                         className={`${inputClass} w-24 px-2 py-1`}
                       />
@@ -526,7 +506,9 @@ export default function LessonEditor({
                   <button
                     type="button"
                     disabled={!(row.end > row.start)}
-                    onClick={() => player.current?.playRange(row.start, row.end)}
+                    onClick={() =>
+                      player.current?.playRange(row.start, row.end)
+                    }
                     className={small}
                   >
                     ▶ Nghe

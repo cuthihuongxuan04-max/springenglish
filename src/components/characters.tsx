@@ -3,7 +3,7 @@ import background from "@/assets/student/background.webp";
 import boy from "@/assets/student/boy.webp";
 import girl from "@/assets/student/girl.webp";
 
-export function StudentBackground() {
+export function SceneBackground() {
   return (
     <div
       aria-hidden="true"
@@ -33,7 +33,7 @@ export default function Characters() {
       aria-hidden="true"
       className="pointer-events-none mt-8 flex items-end justify-center gap-6"
     >
-      <StudentBackground />
+      <SceneBackground />
       <div className={`w-24 sm:w-32 xl:left-0 ${side}`}>
         <Image
           src={boy}

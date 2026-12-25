@@ -7,7 +7,8 @@ const stampLine = new RegExp(String.raw`^\[?${TIME}\]?(?:\s+(.*))?$`);
 // YouTube chèn thêm dòng "3 giây" / "1 minute, 5 seconds" cho trình đọc màn hình
 const spokenTime =
   /^(?:\d+\s*(?:giờ|phút|giây|hours?|minutes?|seconds?)(?:,|\s)*)+$/iu;
-const abbreviation = /\b(?:Mr|Mrs|Ms|Dr|St|Prof|vs|etc|e\.g|i\.e|a\.m|p\.m)\.$/i;
+const abbreviation =
+  /\b(?:Mr|Mrs|Ms|Dr|St|Prof|vs|etc|e\.g|i\.e|a\.m|p\.m)\.$/i;
 const sentenceEnd = /[.?!…]["'”’)\]]*$/;
 
 const MAX_WORDS = 30;
@@ -42,8 +43,11 @@ function cleanText(text: string) {
     .trim();
 }
 
-export function readCues(text: string): Sentence[] {
-  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).map((l) => l.trim());
+function readCues(text: string): Sentence[] {
+  const lines = text
+    .replace(/^\uFEFF/, "")
+    .split(/\r?\n/)
+    .map((l) => l.trim());
   const cues: Sentence[] = [];
 
   if (lines.some((line) => arrowLine.test(line))) {
@@ -52,7 +56,8 @@ export function readCues(text: string): Sentence[] {
       const match = lines[i].match(arrowLine);
       if (!match) continue;
       const words: string[] = [];
-      while (lines[i + 1] && !arrowLine.test(lines[i + 1])) words.push(lines[++i]);
+      while (lines[i + 1] && !arrowLine.test(lines[i + 1]))
+        words.push(lines[++i]);
       cues.push({
         text: cleanText(words.join(" ")),
         start: toSeconds(match.slice(1, 5)),
@@ -106,9 +111,14 @@ function splitAtStops(text: string) {
 }
 
 export function parseSubtitles(text: string): Sentence[] {
-  const cues = readCues(text);
+  return joinCues(readCues(text));
+}
+
+export function joinCues(cues: Sentence[]): Sentence[] {
   // Phụ đề không có dấu câu thì mỗi dòng là một câu
-  const punctuated = cues.some((cue) => splitAtStops(cue.text).some((p) => sentenceEnd.test(p)));
+  const punctuated = cues.some((cue) =>
+    splitAtStops(cue.text).some((p) => sentenceEnd.test(p)),
+  );
   const sentences: Sentence[] = [];
   let open: Sentence | null = null;
 
@@ -134,98 +144,125 @@ export function parseSubtitles(text: string): Sentence[] {
     }
   }
   if (open) sentences.push(open);
-  return addTails(sentences);
-}
 
-function addTails(sentences: Sentence[]) {
   return sentences.map((sentence, index) => {
     const next = sentences[index + 1];
     const tail = sentence.end + TAIL_SECONDS;
     return {
       text: sentence.text,
       start: round(sentence.start),
-      end: round(next ? Math.max(sentence.end, Math.min(tail, next.start)) : tail),
+      end: round(
+        next ? Math.max(sentence.end, Math.min(tail, next.start)) : tail,
+      ),
     };
   });
 }
 
-// Mỗi lần gửi AI một đoạn chừng này hình
-export const FRAMES_PER_CALL = 80;
+// Chữ đọc được trên một hình của video, "" là không có phụ đề
+// strange: số từ lạ, thường là đọc sai
+export type Reading = {
+  time: number;
+  text: string;
+  confidence: number;
+  strange: number;
+};
 
-// AI đọc từng đoạn video riêng, nên phụ đề nằm vắt qua hai đoạn sẽ bị đọc thành hai lần.
-// times: giờ của mọi hình đã gửi, phụ đề còn hiện tới hình kế tiếp.
-export function joinReadCues(
-  cues: { text: string; from: number; to: number }[],
-  times: number[],
-  step: number,
-): Sentence[] {
-  const joined: Sentence[] = [];
-  for (const { text, from, to } of cues.toSorted((a, b) => a.from - b.from)) {
-    const clean = cleanText(text);
-    if (!clean) continue;
-    const end = times.find((time) => time > to) ?? to + step;
-    const before = joined.at(-1);
-    if (before && before.text === clean && from - before.end <= step) {
-      before.end = Math.max(before.end, end);
-      continue;
-    }
-    if (before) before.end = Math.min(before.end, Math.max(from, before.start + 0.1));
-    joined.push({ text: clean, start: from, end: Math.max(end, from + 0.1) });
+const letters = (text: string) =>
+  text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+
+// Hai lần đọc cùng một phụ đề có thể lệch nhau vài chữ. So theo từng cặp chữ cái liền nhau.
+function sameSubtitle(a: string, b: string) {
+  if (a === b || a.startsWith(b) || b.startsWith(a)) return true;
+  const pairs = (text: string) =>
+    Array.from({ length: text.length - 1 }, (_, i) => text.slice(i, i + 2));
+  const left = pairs(b);
+  let shared = 0;
+  for (const pair of pairs(a)) {
+    const found = left.indexOf(pair);
+    if (found < 0) continue;
+    left.splice(found, 1);
+    shared++;
   }
-  return joined;
+  return (2 * shared) / Math.max(1, a.length + b.length - 2) > 0.7;
 }
 
-const plainWord = (word: string) =>
-  word.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-// AI lỡ bỏ sót vài từ thì dò tiếp trong chừng này từ kế sau
-const LOOK_AHEAD = 12;
-const MIN_MATCHED = 0.7;
-
-// Tìm giờ cho các câu AI vừa tách bằng cách dò từng từ trong phụ đề gốc. Trả về null khi
-// câu của AI không khớp với phụ đề.
-export function timeSentences(
-  cues: Sentence[],
-  texts: string[],
-): Sentence[] | null {
-  const words = cues.flatMap(({ text, start, end }) => {
-    const perCharacter = (end - start) / text.length;
-    let offset = 0;
-    return text.split(" ").map((word) => {
-      const from = start + offset * perCharacter;
-      offset += word.length + 1;
-      return {
-        word: plainWord(word),
-        start: from,
-        end: Math.min(end, from + word.length * perCharacter),
-      };
-    });
-  });
-  const spoken = words.filter(({ word }) => word);
-  const sentences: Sentence[] = [];
-  let next = 0;
-  let matched = 0;
-  for (const raw of texts) {
-    const text = raw.replace(/\s+/g, " ").trim();
-    let first: number | undefined;
-    for (const word of text.split(" ").map(plainWord)) {
-      if (!word) continue;
-      const found = spoken
-        .slice(next, next + LOOK_AHEAD)
-        .findIndex((item) => item.word === word);
-      if (found < 0) continue;
-      next += found + 1;
-      matched++;
-      first ??= next - 1;
-    }
-    if (first === undefined) continue;
-    sentences.push({
+// Lấy cách đọc ít từ lạ và gặp nhiều nhất. Phụ đề hiện dần từng chữ thì chỉ xét các bản đầy đủ.
+function bestText(readings: Reading[]) {
+  const longest = Math.max(...readings.map(({ text }) => text.length));
+  const votes = new Map<string, number>();
+  for (const { text, confidence, strange } of readings) {
+    if (text.length < longest * 0.9) continue;
+    votes.set(
       text,
-      start: spoken[first].start,
-      end: spoken[next - 1].end,
-    });
+      (votes.get(text) ?? 0) + (1 + confidence / 100) / 4 ** strange,
+    );
   }
-  if (sentences.length === 0 || matched < spoken.length * MIN_MATCHED) return null;
-  return addTails(sentences);
+  return [...votes].sort((a, b) => b[1] - a[1])[0][0];
+}
+
+// Gom các hình liên tiếp có cùng phụ đề thành một dòng có giờ bắt đầu và kết thúc
+export function groupReadings(readings: Reading[], step: number): Sentence[] {
+  const groups: Reading[][] = [];
+  for (const reading of readings) {
+    const now = letters(reading.text);
+    if (!now) continue;
+    const last = groups.at(-1);
+    const before = last?.at(-1);
+    // Lỡ không đọc được một hình ở giữa thì vẫn là cùng một dòng
+    if (
+      last &&
+      before &&
+      reading.time - before.time <= step * 2 + 0.01 &&
+      sameSubtitle(letters(before.text), now)
+    ) {
+      last.push(reading);
+    } else {
+      groups.push([reading]);
+    }
+  }
+  return groups.map((group) => ({
+    text: bestText(group),
+    start: group[0].time,
+    end: group[group.length - 1].time + step,
+  }));
+}
+
+const LONG_WORDS = 14;
+const MIN_WORDS = 4;
+
+// Câu dài quá thì học sinh khó nói lại, nên cắt đôi ở dấu phẩy hoặc trước từ nối
+export function cutLongSentences(sentences: Sentence[]): Sentence[] {
+  return sentences.flatMap((sentence): Sentence[] => {
+    const words = sentence.text.split(" ");
+    if (words.length <= LONG_WORDS) return [sentence];
+    const places = words
+      .map((word, index) => ({
+        index,
+        comma: /[,;:]$/.test(words[index - 1] ?? ""),
+        joins:
+          /^(?:and|but|or|so|because|when|while|if|which|who|that|where|before|after|although)$/i.test(
+            word,
+          ),
+      }))
+      .filter(
+        ({ index, comma, joins }) =>
+          (comma || joins) &&
+          index >= MIN_WORDS &&
+          words.length - index >= MIN_WORDS,
+      );
+    if (places.length === 0) return [sentence];
+    const off = (place: { index: number; comma: boolean }) =>
+      Math.abs(place.index - words.length / 2) - (place.comma ? 3 : 0);
+    const { index } = places.sort((a, b) => off(a) - off(b))[0];
+    const first = words.slice(0, index).join(" ");
+    const middle =
+      sentence.start +
+      ((sentence.end - sentence.start) * first.length) / sentence.text.length;
+    return cutLongSentences([
+      { text: first, start: sentence.start, end: middle },
+      { text: words.slice(index).join(" "), start: middle, end: sentence.end },
+    ]);
+  });
 }
 
 export type Loudness = { levels: number[]; step: number };
@@ -238,7 +275,9 @@ export function cutAtSilence(
   sentences: Sentence[],
   { levels, step }: Loudness,
 ): Sentence[] {
-  const loud = levels.toSorted((a, b) => a - b)[Math.floor(levels.length * 0.9)];
+  const loud = levels.toSorted((a, b) => a - b)[
+    Math.floor(levels.length * 0.9)
+  ];
   if (!loud) return sentences;
   const quietest = (from: number, to: number, near: number) => {
     let best = near;
@@ -261,7 +300,10 @@ export function cutAtSilence(
   cut.forEach((item, index) => {
     const before = cut[index - 1];
     const from = item.start - SEARCH_SECONDS;
-    const to = Math.min(item.start + SEARCH_SECONDS, item.end - MIN_PIECE_SECONDS);
+    const to = Math.min(
+      item.start + SEARCH_SECONDS,
+      item.end - MIN_PIECE_SECONDS,
+    );
     if (before && item.start - before.end < SEARCH_SECONDS) {
       const near = (before.end + item.start) / 2;
       const place = quietest(
@@ -274,7 +316,11 @@ export function cutAtSilence(
       return;
     }
     if (before) {
-      before.end = quietest(before.end, before.end + SEARCH_SECONDS, before.end);
+      before.end = quietest(
+        before.end,
+        before.end + SEARCH_SECONDS,
+        before.end,
+      );
     }
     item.start = quietest(Math.max(from, before?.end ?? 0), to, item.start);
   });

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { StudentBackground } from "@/components/characters";
+import { SceneBackground } from "@/components/characters";
 import DueDate from "@/components/due-date";
 import Logo from "@/components/logo";
 import LogoutButton from "@/components/logout-button";
@@ -27,9 +27,6 @@ export default function PageShell({
   aside?: ReactNode;
   children: ReactNode;
 }) {
-  // Học sinh làm bài ngay trong khung nên khung rộng hơn của giáo viên
-  const isStudent = areaOf(role) === "student";
-
   return (
     <div className="flex flex-1 flex-col items-center px-4 py-8 sm:px-6 sm:py-16">
       <div
@@ -40,7 +37,7 @@ export default function PageShell({
         }`}
       >
         <div
-          className={`w-full min-w-0 ${isStudent ? "max-w-6xl" : "max-w-2xl"} ${aside ? "flex-1" : ""} rounded-3xl panel px-5 py-8 sm:px-8 sm:py-10`}
+          className={`w-full min-w-0 max-w-6xl ${aside ? "flex-1" : ""} rounded-3xl panel px-5 py-8 sm:px-8 sm:py-10`}
         >
           <div className="mb-6 flex items-center justify-between gap-2 sm:gap-4">
             <Link
@@ -83,7 +80,7 @@ export default function PageShell({
           </aside>
         )}
       </div>
-      {isStudent && <StudentBackground />}
+      <SceneBackground />
     </div>
   );
 }

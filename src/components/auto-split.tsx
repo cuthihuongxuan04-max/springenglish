@@ -1,23 +1,25 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { splitSentences } from "@/app/teacher/lessons/actions";
 import { videoUrl, VideoError } from "@/lib/lesson-video";
 import type { VideoSource } from "@/lib/speaking";
-import { cutAtSilence, type Sentence } from "@/lib/subtitles";
+import {
+  cutAtSilence,
+  cutLongSentences,
+  joinCues,
+  type Sentence,
+} from "@/lib/subtitles";
 import { readLoudness, readVideoSubtitles } from "@/lib/video-frames";
 
 const failed = "Có lỗi xảy ra, vui lòng thử lại.";
 
-// Nhờ AI đọc phụ đề hiện sẵn trong video đã tải lên rồi tách thành từng câu
-export default function AiSplit({
+// Đọc phụ đề hiện sẵn trong video đã tải lên rồi tách thành từng câu, chạy ngay trên máy giáo viên
+export default function AutoSplit({
   source,
-  enabled,
   replacing,
   onDone,
 }: {
   source: Exclude<VideoSource, { youTubeId: string }>;
-  enabled: boolean;
   replacing: boolean;
   onDone: (sentences: Sentence[]) => void;
 }) {
@@ -31,7 +33,7 @@ export default function AiSplit({
   async function start() {
     if (
       replacing &&
-      !window.confirm("Thay toàn bộ các câu bên dưới bằng câu AI tách?")
+      !window.confirm("Thay toàn bộ các câu bên dưới bằng câu máy tách?")
     ) {
       return;
     }
@@ -53,18 +55,16 @@ export default function AiSplit({
       opened = URL.createObjectURL(file);
       const cues = await readVideoSubtitles(opened, setProgress, signal);
       if (cues.length === 0) {
-        throw new VideoError("AI không thấy phụ đề tiếng Anh trong video này.");
+        throw new VideoError(
+          "Web không thấy phụ đề tiếng Anh trong video này.",
+        );
       }
-      setProgress("AI đang tách câu");
-      const [{ error, sentences }, loudness] = await Promise.all([
-        splitSentences(cues),
-        readLoudness(file),
-      ]);
+      const sentences = cutLongSentences(joinCues(cues));
+      const loudness = await readLoudness(file);
       signal.throwIfAborted();
-      if (!sentences) throw new VideoError(error ?? failed);
       onDone(loudness ? cutAtSilence(sentences, loudness) : sentences);
       setMessage({
-        success: `AI đã tách ${sentences.length} câu. Bạn bấm Nghe từng câu bên dưới để kiểm tra nhé.`,
+        success: `Đã tách ${sentences.length} câu. Máy có thể đọc sai vài chữ, bạn xem lại lời và bấm Nghe từng câu bên dưới nhé.`,
       });
     } catch (error) {
       if (signal.aborted) return;
@@ -80,18 +80,17 @@ export default function AiSplit({
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-foreground/70">
-        {enabled
-          ? "AI xem video, đọc phụ đề tiếng Anh rồi tự chia thành từng câu. Video tối đa 10 phút."
-          : "Web chưa cài khóa AI nên nút này chưa dùng được."}
+        Máy đọc phụ đề tiếng Anh trên hình rồi tự chia thành từng câu, miễn phí.
+        Video tối đa 10 phút, thường chờ ít hơn độ dài video.
       </p>
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
-          disabled={!enabled || progress !== undefined}
+          disabled={progress !== undefined}
           onClick={start}
           className="rounded-full bg-accent-dark px-5 py-3 text-sm font-medium text-white disabled:opacity-60"
         >
-          Để AI tách câu
+          Tự tách câu
         </button>
         {progress !== undefined && (
           <button
