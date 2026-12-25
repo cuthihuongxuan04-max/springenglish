@@ -1,0 +1,536 @@
+ability|əˈbɪləti|n khả năng, năng lực
+abroad|əˈbrɔːd|r ở nước ngoài, ra nước ngoài
+absolute|ˈæbsəluːt|a tuyệt đối, hoàn toàn
+academic|ˌækəˈdemɪk|a thuộc về học thuật
+accent|ˈæksent|n giọng, trọng âm
+accept|əkˈsept|v chấp nhận, nhận
+access|ˈækses|n quyền/cách tiếp cận, lối vào|v truy cập
+accident|ˈæksɪdənt|n tai nạn; sự tình cờ
+accord|əˈkɔːd|n sự đồng thuận|according to: theo như
+account|əˈkaʊnt|n tài khoản; bản tường thuật|take into account: cân nhắc đến
+accurate|ˈækjərət|a chính xác
+achieve|əˈtʃiːv|v đạt được, giành được
+achievement|əˈtʃiːvmənt|n thành tựu
+across|əˈkrɒs|p ngang qua, khắp
+act|ækt|v hành động; diễn xuất|n hành động
+active|ˈæktɪv|a năng động, tích cực
+activity|ækˈtɪvəti|n hoạt động
+actually|ˈæktʃuəli|r thực ra
+add|æd|v thêm vào
+addict|ˈædɪkt|n người nghiện
+addicted|əˈdɪktɪd|a nghiện
+addition|əˈdɪʃn|n sự thêm vào; phép cộng|in addition: ngoài ra
+admire|ədˈmaɪə|v ngưỡng mộ
+admit|ədˈmɪt|v thừa nhận
+adopt|əˈdɒpt|v áp dụng; nhận nuôi
+adult|ˈædʌlt|n người lớn
+advantage|ədˈvɑːntɪdʒ|n lợi thế, ưu điểm
+adventure|ədˈventʃə|n cuộc phiêu lưu
+advertise|ˈædvətaɪz|v quảng cáo
+advertisement|ədˈvɜːtɪsmənt|n quảng cáo
+advice|ədˈvaɪs|n lời khuyên (không đếm được)
+advise|ədˈvaɪz|v khuyên
+affect|əˈfekt|v ảnh hưởng đến
+afford|əˈfɔːd|v có đủ tiền để, đủ khả năng
+afraid|əˈfreɪd|a sợ
+against|əˈɡenst|p chống lại; dựa vào
+age|eɪdʒ|n tuổi; thời đại
+ahead|əˈhed|r phía trước, sắp tới
+aim|eɪm|n mục đích|v nhằm mục đích
+alive|əˈlaɪv|a còn sống
+allow|əˈlaʊ|v cho phép
+almost|ˈɔːlməʊst|r gần như
+alone|əˈləʊn|a, r một mình
+along|əˈlɒŋ|p dọc theo
+aloud|əˈlaʊd|r thành tiếng, to
+alternative|ɔːlˈtɜːnətɪv|n lựa chọn thay thế|a khác, thay thế
+although|ɔːlˈðəʊ|c mặc dù
+amaze|əˈmeɪz|v làm kinh ngạc
+amazing|əˈmeɪzɪŋ|a tuyệt vời, đáng kinh ngạc
+among|əˈmʌŋ|p trong số, ở giữa (nhiều)
+ancestor|ˈænsestə|n tổ tiên
+ancient|ˈeɪnʃənt|a cổ xưa
+angry|ˈæŋɡri|a tức giận
+announce|əˈnaʊns|v thông báo
+annoy|əˈnɔɪ|v làm bực mình
+annoyed|əˈnɔɪd|a bực mình
+annual|ˈænjuəl|a hằng năm
+anxiety|æŋˈzaɪəti|n sự lo âu
+anxious|ˈæŋkʃəs|a lo lắng
+apart|əˈpɑːt|r cách xa, riêng ra|apart from: ngoài ra, trừ
+apologize|əˈpɒlədʒaɪz|v xin lỗi
+apologise|əˈpɒlədʒaɪz|v xin lỗi
+appeal|əˈpiːl|v hấp dẫn; kêu gọi|n sức hút; lời kêu gọi
+appear|əˈpɪə|v xuất hiện; có vẻ
+appearance|əˈpɪərəns|n ngoại hình; sự xuất hiện
+appliance|əˈplaɪəns|n thiết bị (gia dụng)
+application|ˌæplɪˈkeɪʃn|n đơn xin; ứng dụng
+apply|əˈplaɪ|v nộp đơn; áp dụng
+appointment|əˈpɔɪntmənt|n cuộc hẹn
+appreciate|əˈpriːʃieɪt|v trân trọng, cảm kích
+approach|əˈprəʊtʃ|n cách tiếp cận|v đến gần
+appropriate|əˈprəʊpriət|a phù hợp
+architect|ˈɑːkɪtekt|n kiến trúc sư
+architecture|ˈɑːkɪtektʃə|n kiến trúc
+arrange|əˈreɪndʒ|v sắp xếp
+arrangement|əˈreɪndʒmənt|n sự sắp xếp
+artificial|ˌɑːtɪˈfɪʃl|a nhân tạo
+artisan|ˌɑːtɪˈzæn|n nghệ nhân, thợ thủ công
+artist|ˈɑːtɪst|n nghệ sĩ, họa sĩ
+ashamed|əˈʃeɪmd|a xấu hổ
+assess|əˈses|v đánh giá
+assessment|əˈsesmənt|n sự đánh giá
+assignment|əˈsaɪnmənt|n bài tập, nhiệm vụ được giao
+associate|əˈsəʊʃieɪt|v liên kết, liên tưởng
+astronaut|ˈæstrənɔːt|n phi hành gia
+athlete|ˈæθliːt|n vận động viên
+atmosphere|ˈætməsfɪə|n bầu không khí; khí quyển
+attach|əˈtætʃ|v gắn, đính kèm
+attack|əˈtæk|v tấn công|n cuộc tấn công
+attempt|əˈtempt|n nỗ lực|v cố gắng
+attend|əˈtend|v tham dự
+attention|əˈtenʃn|n sự chú ý
+attitude|ˈætɪtjuːd|n thái độ
+attract|əˈtrækt|v thu hút
+attraction|əˈtrækʃn|n điểm thu hút; sự hấp dẫn
+attractive|əˈtræktɪv|a hấp dẫn, thu hút
+audience|ˈɔːdiəns|n khán giả
+author|ˈɔːθə|n tác giả
+available|əˈveɪləbl|a có sẵn; rảnh
+average|ˈævərɪdʒ|a trung bình|n mức trung bình
+avoid|əˈvɔɪd|v tránh (+ V-ing)
+award|əˈwɔːd|n giải thưởng|v trao thưởng
+aware|əˈweə|a nhận thức được
+awareness|əˈweənəs|n nhận thức
+background|ˈbækɡraʊnd|n nền; xuất thân, bối cảnh
+balance|ˈbæləns|n sự cân bằng|v cân bằng
+bamboo|ˌbæmˈbuː|n cây tre
+ban|bæn|v cấm|n lệnh cấm
+band|bænd|n ban nhạc; dải, băng
+bargain|ˈbɑːɡən|n món hời|v mặc cả
+base|beɪs|n nền tảng, đáy|v dựa trên (be based on)
+basic|ˈbeɪsɪk|a cơ bản
+basket|ˈbɑːskɪt|n cái rổ, giỏ
+battery|ˈbætri|n pin, ắc quy
+bay|beɪ|n vịnh
+beat|biːt|v đánh bại; đập|n nhịp
+beauty|ˈbjuːti|n vẻ đẹp
+behave|bɪˈheɪv|v cư xử
+behaviour|bɪˈheɪvjə|n hành vi, cách cư xử
+behind|bɪˈhaɪnd|p phía sau
+belief|bɪˈliːf|n niềm tin
+believe|bɪˈliːv|v tin
+below|bɪˈləʊ|p, r bên dưới
+bend|bend|v uốn cong, cúi
+benefit|ˈbenɪfɪt|n lợi ích|v có lợi cho
+beyond|bɪˈjɒnd|p vượt ra ngoài, bên kia
+bill|bɪl|n hóa đơn; dự luật
+biodiversity|ˌbaɪəʊdaɪˈvɜːsəti|n đa dạng sinh học
+bite|baɪt|v cắn|n miếng cắn
+blame|bleɪm|v đổ lỗi|n lỗi
+blanket|ˈblæŋkɪt|n cái chăn
+block|blɒk|n khối; tòa nhà|v chặn
+blood|blʌd|n máu
+blow|bləʊ|v thổi|n cú đánh
+board|bɔːd|n tấm bảng; ban (quản trị)|v lên (tàu, máy bay)
+boil|bɔɪl|v đun sôi, luộc
+bold|bəʊld|a táo bạo; (chữ) đậm
+border|ˈbɔːdə|n biên giới, viền
+bored|bɔːd|a chán (người cảm thấy)
+boring|ˈbɔːrɪŋ|a nhàm chán
+borrow|ˈbɒrəʊ|v mượn
+bother|ˈbɒðə|v làm phiền; bận tâm
+bottom|ˈbɒtəm|n đáy, phần dưới
+brain|breɪn|n não, bộ óc
+branch|brɑːntʃ|n cành cây; chi nhánh
+brave|breɪv|a dũng cảm
+break|breɪk|v làm vỡ, gãy|n giờ nghỉ
+breath|breθ|n hơi thở
+breathe|briːð|v thở
+brick|brɪk|n viên gạch
+bridge|brɪdʒ|n cây cầu
+brief|briːf|a ngắn gọn
+bright|braɪt|a sáng, sáng sủa; thông minh
+brilliant|ˈbrɪliənt|a xuất sắc, rực rỡ
+broad|brɔːd|a rộng
+broadcast|ˈbrɔːdkɑːst|v phát sóng|n chương trình phát sóng
+brush|brʌʃ|n bàn chải, cọ|v chải
+bully|ˈbʊli|v bắt nạt|n kẻ bắt nạt
+burn|bɜːn|v đốt, cháy
+burst|bɜːst|v nổ, vỡ tung
+bury|ˈberi|v chôn
+business|ˈbɪznəs|n việc kinh doanh, công việc
+bustling|ˈbʌslɪŋ|a nhộn nhịp, hối hả
+calculate|ˈkælkjuleɪt|v tính toán
+calm|kɑːm|a bình tĩnh|v làm dịu
+campaign|kæmˈpeɪn|n chiến dịch
+canal|kəˈnæl|n kênh đào
+cancel|ˈkænsl|v hủy bỏ
+candidate|ˈkændɪdət|n ứng viên, thí sinh
+candle|ˈkændl|n nến
+capable|ˈkeɪpəbl|a có khả năng (of)
+capital|ˈkæpɪtl|n thủ đô; vốn
+capture|ˈkæptʃə|v bắt giữ; ghi lại
+care|keə|n sự chăm sóc|v quan tâm|take care of: chăm sóc
+career|kəˈrɪə|n sự nghiệp, nghề nghiệp
+careful|ˈkeəfl|a cẩn thận
+careless|ˈkeələs|a bất cẩn
+carry|ˈkæri|v mang, vác
+carry out||tiến hành, thực hiện
+carve|kɑːv|v chạm khắc
+case|keɪs|n trường hợp; hộp|in case: phòng khi
+cash|kæʃ|n tiền mặt
+castle|ˈkɑːsl|n lâu đài
+casual|ˈkæʒuəl|a thoải mái, thường ngày
+catch|kætʃ|v bắt; đón (xe); mắc (bệnh)
+category|ˈkætəɡəri|n loại, hạng mục
+cause|kɔːz|n nguyên nhân|v gây ra
+cave|keɪv|n hang động
+celebrate|ˈselɪbreɪt|v ăn mừng, tổ chức lễ
+celebration|ˌselɪˈbreɪʃn|n lễ kỷ niệm, sự ăn mừng
+century|ˈsentʃəri|n thế kỷ
+ceremony|ˈserəməni|n nghi lễ
+certain|ˈsɜːtn|a chắc chắn; nào đó
+challenge|ˈtʃælɪndʒ|n thử thách|v thách thức
+champion|ˈtʃæmpiən|n nhà vô địch
+chance|tʃɑːns|n cơ hội; khả năng
+character|ˈkærəktə|n nhân vật; tính cách
+charge|tʃɑːdʒ|n phí|v tính phí; sạc|in charge of: phụ trách
+charity|ˈtʃærəti|n từ thiện, tổ chức từ thiện
+charming|ˈtʃɑːmɪŋ|a duyên dáng, quyến rũ
+chase|tʃeɪs|v đuổi theo
+cheat|tʃiːt|v gian lận, lừa
+cheerful|ˈtʃɪəfl|a vui vẻ
+chemical|ˈkemɪkl|n hóa chất|a thuộc hóa học
+choice|tʃɔɪs|n sự lựa chọn
+chore|tʃɔː|n việc vặt trong nhà
+citizen|ˈsɪtɪzn|n công dân
+claim|kleɪm|v khẳng định; đòi|n lời khẳng định
+clever|ˈklevə|a thông minh, khéo
+client|ˈklaɪənt|n khách hàng
+climate|ˈklaɪmət|n khí hậu
+climb|klaɪm|v leo trèo
+clothes|kləʊðz|n quần áo
+cloth|klɒθ|n vải
+clothing|ˈkləʊðɪŋ|n quần áo (nói chung)
+clue|kluː|n manh mối, gợi ý
+coach|kəʊtʃ|n huấn luyện viên; xe khách
+coast|kəʊst|n bờ biển
+colleague|ˈkɒliːɡ|n đồng nghiệp
+collect|kəˈlekt|v thu thập, sưu tầm
+collection|kəˈlekʃn|n bộ sưu tập
+combine|kəmˈbaɪn|v kết hợp
+come up with||nghĩ ra (ý tưởng)
+comfort|ˈkʌmfət|n sự thoải mái|v an ủi
+comfortable|ˈkʌmftəbl|a thoải mái
+comment|ˈkɒment|n lời bình luận|v bình luận
+commit|kəˈmɪt|v phạm (tội); cam kết
+communicate|kəˈmjuːnɪkeɪt|v giao tiếp
+communication|kəˌmjuːnɪˈkeɪʃn|n sự giao tiếp
+community|kəˈmjuːnəti|n cộng đồng
+commute|kəˈmjuːt|v đi lại (giữa nhà và nơi làm)
+company|ˈkʌmpəni|n công ty; sự bầu bạn
+compare|kəmˈpeə|v so sánh
+comparison|kəmˈpærɪsn|n sự so sánh
+compete|kəmˈpiːt|v cạnh tranh, thi đấu
+competition|ˌkɒmpəˈtɪʃn|n cuộc thi; sự cạnh tranh
+competitive|kəmˈpetətɪv|a có tính cạnh tranh
+complain|kəmˈpleɪn|v phàn nàn
+complaint|kəmˈpleɪnt|n lời phàn nàn
+complete|kəmˈpliːt|v hoàn thành|a đầy đủ, hoàn toàn
+complex|ˈkɒmpleks|a phức tạp
+complicated|ˈkɒmplɪkeɪtɪd|a phức tạp
+compliment|ˈkɒmplɪmənt|n lời khen|v khen
+compulsory|kəmˈpʌlsəri|a bắt buộc
+concentrate|ˈkɒnsntreɪt|v tập trung
+concentration|ˌkɒnsnˈtreɪʃn|n sự tập trung
+concern|kənˈsɜːn|n mối lo|v liên quan đến, làm lo lắng
+conclusion|kənˈkluːʒn|n kết luận
+condition|kənˈdɪʃn|n điều kiện; tình trạng
+conduct|kənˈdʌkt|v tiến hành
+conference|ˈkɒnfərəns|n hội nghị
+confidence|ˈkɒnfɪdəns|n sự tự tin
+confident|ˈkɒnfɪdənt|a tự tin
+confirm|kənˈfɜːm|v xác nhận
+conflict|ˈkɒnflɪkt|n xung đột, mâu thuẫn
+confuse|kənˈfjuːz|v làm bối rối, nhầm lẫn
+congestion|kənˈdʒestʃən|n sự tắc nghẽn
+congratulate|kənˈɡrætʃuleɪt|v chúc mừng
+connect|kəˈnekt|v kết nối
+consequence|ˈkɒnsɪkwəns|n hậu quả
+conserve|kənˈsɜːv|v bảo tồn; tiết kiệm (điện, nước)
+conservation|ˌkɒnsəˈveɪʃn|n sự bảo tồn
+consider|kənˈsɪdə|v xem xét, cân nhắc; coi là
+considerable|kənˈsɪdərəbl|a đáng kể
+consist|kənˈsɪst|v consist of: bao gồm
+constant|ˈkɒnstənt|a liên tục, không đổi
+construct|kənˈstrʌkt|v xây dựng
+construction|kənˈstrʌkʃn|n sự xây dựng; công trình
+consult|kənˈsʌlt|v tham khảo, hỏi ý kiến
+consume|kənˈsjuːm|v tiêu thụ
+consumer|kənˈsjuːmə|n người tiêu dùng
+consumption|kənˈsʌmpʃn|n sự tiêu thụ
+contact|ˈkɒntækt|n sự liên lạc|v liên lạc
+contain|kənˈteɪn|v chứa
+container|kənˈteɪnə|n đồ đựng, hộp chứa
+contest|ˈkɒntest|n cuộc thi
+context|ˈkɒntekst|n ngữ cảnh, bối cảnh
+continent|ˈkɒntɪnənt|n lục địa
+continue|kənˈtɪnjuː|v tiếp tục
+continuous|kənˈtɪnjuəs|a liên tục
+contrast|ˈkɒntrɑːst|n sự tương phản|in contrast: trái lại
+contribute|kənˈtrɪbjuːt|v đóng góp
+contribution|ˌkɒntrɪˈbjuːʃn|n sự đóng góp
+control|kənˈtrəʊl|v kiểm soát|n sự kiểm soát
+convenient|kənˈviːniənt|a tiện lợi
+convenience|kənˈviːniəns|n sự tiện lợi
+conversation|ˌkɒnvəˈseɪʃn|n cuộc trò chuyện
+convince|kənˈvɪns|v thuyết phục, làm cho tin
+cooperate|kəʊˈɒpəreɪt|v hợp tác
+cope|kəʊp|v cope with: đối phó với
+correct|kəˈrekt|a đúng|v sửa
+cost|kɒst|n chi phí|v có giá
+costume|ˈkɒstjuːm|n trang phục
+cottage|ˈkɒtɪdʒ|n nhà nhỏ ở quê
+cough|kɒf|v, n ho
+council|ˈkaʊnsl|n hội đồng
+counsellor|ˈkaʊnsələ|n người tư vấn
+count|kaʊnt|v đếm; có giá trị|count on: tin cậy vào
+couple|ˈkʌpl|n cặp đôi; một vài
+courage|ˈkʌrɪdʒ|n lòng dũng cảm
+craft|krɑːft|n nghề thủ công
+crazy|ˈkreɪzi|a điên rồ
+create|kriˈeɪt|v tạo ra
+creative|kriˈeɪtɪv|a sáng tạo
+creature|ˈkriːtʃə|n sinh vật
+crew|kruː|n phi hành đoàn, đội
+crime|kraɪm|n tội phạm
+criminal|ˈkrɪmɪnl|n tội phạm (người)|a thuộc tội phạm
+crisis|ˈkraɪsɪs|n khủng hoảng
+criticize|ˈkrɪtɪsaɪz|v chỉ trích
+crop|krɒp|n cây trồng, vụ mùa
+cross|krɒs|v băng qua|n dấu chéo
+crowd|kraʊd|n đám đông
+crowded|ˈkraʊdɪd|a đông đúc
+crucial|ˈkruːʃl|a cực kỳ quan trọng
+cruel|ˈkruːəl|a độc ác
+cuisine|kwɪˈziːn|n ẩm thực
+cultural|ˈkʌltʃərəl|a thuộc văn hóa
+culture|ˈkʌltʃə|n văn hóa
+cure|kjʊə|v chữa khỏi|n cách chữa
+curious|ˈkjʊəriəs|a tò mò
+currency|ˈkʌrənsi|n tiền tệ
+current|ˈkʌrənt|a hiện tại|n dòng chảy, dòng điện
+currently|ˈkʌrəntli|r hiện nay
+custom|ˈkʌstəm|n phong tục
+customer|ˈkʌstəmə|n khách hàng
+cut down on||cắt giảm
+cycle|ˈsaɪkl|n chu kỳ|v đạp xe
+daily|ˈdeɪli|a, r hằng ngày
+damage|ˈdæmɪdʒ|n thiệt hại|v làm hư hại
+danger|ˈdeɪndʒə|n mối nguy hiểm
+data|ˈdeɪtə|n dữ liệu
+deadline|ˈdedlaɪn|n hạn chót
+deaf|def|a điếc
+deal|diːl|n thỏa thuận|v deal with: giải quyết, xử lý
+debate|dɪˈbeɪt|n cuộc tranh luận|v tranh luận
+debt|det|n món nợ
+decade|ˈdekeɪd|n thập kỷ
+decide|dɪˈsaɪd|v quyết định
+decision|dɪˈsɪʒn|n quyết định
+decline|dɪˈklaɪn|v giảm sút; từ chối|n sự suy giảm
+decorate|ˈdekəreɪt|v trang trí
+decoration|ˌdekəˈreɪʃn|n đồ trang trí, sự trang trí
+decrease|dɪˈkriːs|v giảm|n sự giảm
+deep|diːp|a sâu
+defeat|dɪˈfiːt|v đánh bại|n thất bại
+defend|dɪˈfend|v bảo vệ
+define|dɪˈfaɪn|v định nghĩa
+definite|ˈdefɪnət|a rõ ràng, chắc chắn
+definition|ˌdefɪˈnɪʃn|n định nghĩa
+degree|dɪˈɡriː|n bằng cấp; độ, mức độ
+delay|dɪˈleɪ|v trì hoãn|n sự chậm trễ
+deliver|dɪˈlɪvə|v giao (hàng); phát biểu
+delivery|dɪˈlɪvəri|n sự giao hàng
+demand|dɪˈmɑːnd|n nhu cầu, yêu cầu|v đòi hỏi
+demonstrate|ˈdemənstreɪt|v chứng minh; trình diễn
+deny|dɪˈnaɪ|v phủ nhận
+depart|dɪˈpɑːt|v khởi hành
+department|dɪˈpɑːtmənt|n phòng ban, khoa
+departure|dɪˈpɑːtʃə|n sự khởi hành
+depend|dɪˈpend|v depend on: phụ thuộc vào
+dependent|dɪˈpendənt|a phụ thuộc
+depressed|dɪˈprest|a chán nản, trầm cảm
+depth|depθ|n độ sâu
+describe|dɪˈskraɪb|v miêu tả
+description|dɪˈskrɪpʃn|n sự miêu tả
+desert|ˈdezət|n sa mạc|v /dɪˈzɜːt/ bỏ rơi
+deserve|dɪˈzɜːv|v xứng đáng
+design|dɪˈzaɪn|n thiết kế|v thiết kế
+desire|dɪˈzaɪə|n khao khát|v mong muốn
+despite|dɪˈspaɪt|p mặc dù (+ danh từ/V-ing)
+destination|ˌdestɪˈneɪʃn|n điểm đến
+destroy|dɪˈstrɔɪ|v phá hủy
+destruction|dɪˈstrʌkʃn|n sự phá hủy
+detail|ˈdiːteɪl|n chi tiết
+detect|dɪˈtekt|v phát hiện
+determine|dɪˈtɜːmɪn|v xác định; quyết tâm
+determined|dɪˈtɜːmɪnd|a quyết tâm
+development|dɪˈveləpmənt|n sự phát triển
+device|dɪˈvaɪs|n thiết bị
+devote|dɪˈvəʊt|v cống hiến, dành cho
+dialogue|ˈdaɪəlɒɡ|n đoạn hội thoại
+diet|ˈdaɪət|n chế độ ăn
+differ|ˈdɪfə|v khác
+difficulty|ˈdɪfɪkəlti|n khó khăn
+dig|dɪɡ|v đào
+digital|ˈdɪdʒɪtl|a kỹ thuật số
+direct|dəˈrekt|a trực tiếp|v chỉ đạo, chỉ đường
+direction|dəˈrekʃn|n hướng; chỉ dẫn
+disabled|dɪsˈeɪbld|a khuyết tật
+disadvantage|ˌdɪsədˈvɑːntɪdʒ|n bất lợi, nhược điểm
+disagree|ˌdɪsəˈɡriː|v không đồng ý
+disappoint|ˌdɪsəˈpɔɪnt|v làm thất vọng
+disappointed|ˌdɪsəˈpɔɪntɪd|a thất vọng
+disaster|dɪˈzɑːstə|n thảm họa
+discount|ˈdɪskaʊnt|n sự giảm giá
+discover|dɪˈskʌvə|v khám phá, phát hiện
+discovery|dɪˈskʌvəri|n sự khám phá
+discrimination|dɪˌskrɪmɪˈneɪʃn|n sự phân biệt đối xử
+discuss|dɪˈskʌs|v thảo luận (về)
+discussion|dɪˈskʌʃn|n cuộc thảo luận
+disease|dɪˈziːz|n bệnh
+disgusting|dɪsˈɡʌstɪŋ|a kinh tởm
+display|dɪˈspleɪ|v trưng bày|n sự trưng bày
+disposable|dɪˈspəʊzəbl|a dùng một lần
+dispose|dɪˈspəʊz|v dispose of: vứt bỏ, xử lý
+distance|ˈdɪstəns|n khoảng cách
+distant|ˈdɪstənt|a xa
+distinct|dɪˈstɪŋkt|a khác biệt, rõ rệt
+distinguish|dɪˈstɪŋɡwɪʃ|v phân biệt
+distract|dɪˈstrækt|v làm sao nhãng
+distribute|dɪˈstrɪbjuːt|v phân phát
+disturb|dɪˈstɜːb|v làm phiền
+dive|daɪv|v lặn, lao xuống
+diverse|daɪˈvɜːs|a đa dạng
+diversity|daɪˈvɜːsəti|n sự đa dạng
+divide|dɪˈvaɪd|v chia
+donate|dəʊˈneɪt|v quyên góp
+donation|dəʊˈneɪʃn|n sự quyên góp
+doubt|daʊt|n sự nghi ngờ|v nghi ngờ
+downtown|ˌdaʊnˈtaʊn|n, r trung tâm thành phố
+drag|dræɡ|v kéo lê
+drama|ˈdrɑːmə|n kịch
+dramatic|drəˈmætɪk|a đột ngột, gây ấn tượng mạnh
+drawback|ˈdrɔːbæk|n hạn chế, nhược điểm
+drop|drɒp|v làm rơi, giảm|n giọt
+drought|draʊt|n hạn hán
+drown|draʊn|v chết đuối
+drug|drʌɡ|n thuốc; ma túy
+drum|drʌm|n cái trống
+due|djuː|a đến hạn|due to: do, bởi vì
+dull|dʌl|a buồn tẻ, xỉn màu
+dump|dʌmp|v đổ (rác)|n bãi rác
+dust|dʌst|n bụi
+duty|ˈdjuːti|n nhiệm vụ, bổn phận
+dye|daɪ|v nhuộm|n thuốc nhuộm
+eager|ˈiːɡə|a háo hức
+early|ˈɜːli|a, r sớm
+earn|ɜːn|v kiếm (tiền); đạt được|earn a living: kiếm sống
+earthquake|ˈɜːθkweɪk|n động đất
+economic|ˌiːkəˈnɒmɪk|a thuộc kinh tế
+economy|ɪˈkɒnəmi|n nền kinh tế
+ecosystem|ˈiːkəʊsɪstəm|n hệ sinh thái
+edge|edʒ|n rìa, mép
+editor|ˈedɪtə|n biên tập viên
+educate|ˈedʒukeɪt|v giáo dục
+effect|ɪˈfekt|n ảnh hưởng, tác động
+effective|ɪˈfektɪv|a hiệu quả
+efficient|ɪˈfɪʃnt|a hiệu quả, năng suất
+effort|ˈefət|n nỗ lực
+either|ˈaɪðə|c either ... or: hoặc ... hoặc|r cũng không
+elderly|ˈeldəli|a lớn tuổi, cao tuổi
+elect|ɪˈlekt|v bầu chọn
+electricity|ɪˌlekˈtrɪsəti|n điện
+element|ˈelɪmənt|n yếu tố, nguyên tố
+elegant|ˈelɪɡənt|a thanh lịch
+eliminate|ɪˈlɪmɪneɪt|v loại bỏ
+embarrassed|ɪmˈbærəst|a xấu hổ, ngượng
+embellish|ɪmˈbelɪʃ|v tô điểm, trang trí
+emerge|ɪˈmɜːdʒ|v nổi lên, xuất hiện
+emergency|ɪˈmɜːdʒənsi|n trường hợp khẩn cấp
+emission|ɪˈmɪʃn|n khí thải, sự thải ra
+emotion|ɪˈməʊʃn|n cảm xúc
+emphasize|ˈemfəsaɪz|v nhấn mạnh
+employ|ɪmˈplɔɪ|v thuê (người làm); sử dụng
+employee|ɪmˈplɔɪiː|n nhân viên
+employer|ɪmˈplɔɪə|n người sử dụng lao động
+empty|ˈempti|a trống rỗng|v đổ hết
+enable|ɪˈneɪbl|v giúp cho có thể
+encounter|ɪnˈkaʊntə|v gặp phải|n cuộc gặp
+encourage|ɪnˈkʌrɪdʒ|v khuyến khích
+endanger|ɪnˈdeɪndʒə|v gây nguy hiểm cho
+endangered|ɪnˈdeɪndʒəd|a có nguy cơ tuyệt chủng
+energetic|ˌenəˈdʒetɪk|a đầy năng lượng
+energy|ˈenədʒi|n năng lượng
+engage|ɪnˈɡeɪdʒ|v tham gia; thu hút
+engaged|ɪnˈɡeɪdʒd|a đã đính hôn; bận
+engineer|ˌendʒɪˈnɪə|n kỹ sư
+enhance|ɪnˈhɑːns|v nâng cao, tăng cường
+enormous|ɪˈnɔːməs|a khổng lồ
+ensure|ɪnˈʃʊə|v đảm bảo
+enter|ˈentə|v vào; tham gia
+entertain|ˌentəˈteɪn|v giải trí, tiếp đãi
+entertainment|ˌentəˈteɪnmənt|n sự giải trí
+enthusiastic|ɪnˌθjuːziˈæstɪk|a nhiệt tình
+entire|ɪnˈtaɪə|a toàn bộ
+entrance|ˈentrəns|n lối vào; sự vào
+environment|ɪnˈvaɪrənmənt|n môi trường
+environmental|ɪnˌvaɪrənˈmentl|a thuộc môi trường
+environmentally friendly||thân thiện với môi trường
+epidemic|ˌepɪˈdemɪk|n dịch bệnh
+equal|ˈiːkwəl|a bằng, bình đẳng|v bằng với
+equality|iˈkwɒləti|n sự bình đẳng
+equipment|ɪˈkwɪpmənt|n thiết bị, dụng cụ
+erupt|ɪˈrʌpt|v phun trào
+eruption|ɪˈrʌpʃn|n sự phun trào
+escape|ɪˈskeɪp|v trốn thoát|n sự trốn thoát
+especially|ɪˈspeʃəli|r đặc biệt là
+essential|ɪˈsenʃl|a thiết yếu
+establish|ɪˈstæblɪʃ|v thành lập
+estimate|ˈestɪmeɪt|v ước tính|n /ˈestɪmət/ sự ước tính
+ethnic|ˈeθnɪk|a thuộc dân tộc
+event|ɪˈvent|n sự kiện
+eventually|ɪˈventʃuəli|r cuối cùng
+evidence|ˈevɪdəns|n bằng chứng
+evil|ˈiːvl|a xấu xa, ác|n điều ác
+examine|ɪɡˈzæmɪn|v kiểm tra, khám
+excellent|ˈeksələnt|a xuất sắc
+except|ɪkˈsept|p ngoại trừ
+exchange|ɪksˈtʃeɪndʒ|v trao đổi|n sự trao đổi
+excited|ɪkˈsaɪtɪd|a hào hứng
+exciting|ɪkˈsaɪtɪŋ|a thú vị, sôi động
+excuse|ɪkˈskjuːs|n lý do, cái cớ|v /ɪkˈskjuːz/ thứ lỗi
+exhausted|ɪɡˈzɔːstɪd|a kiệt sức
+exhibit|ɪɡˈzɪbɪt|v trưng bày|n hiện vật trưng bày
+exhibition|ˌeksɪˈbɪʃn|n cuộc triển lãm
+exist|ɪɡˈzɪst|v tồn tại
+existence|ɪɡˈzɪstəns|n sự tồn tại
+expand|ɪkˈspænd|v mở rộng
+expect|ɪkˈspekt|v mong đợi, dự kiến
+expectation|ˌekspekˈteɪʃn|n sự kỳ vọng
+experiment|ɪkˈsperɪmənt|n thí nghiệm|v làm thí nghiệm
+explode|ɪkˈspləʊd|v nổ
+exploit|ɪkˈsplɔɪt|v khai thác, bóc lột
+explore|ɪkˈsplɔː|v khám phá
+export|ɪkˈspɔːt|v xuất khẩu|n /ˈekspɔːt/ hàng xuất khẩu
+expose|ɪkˈspəʊz|v phơi bày; tiếp xúc với
+express|ɪkˈspres|v bày tỏ|a nhanh, tốc hành
+expression|ɪkˈspreʃn|n sự biểu lộ; cách diễn đạt
+extend|ɪkˈstend|v kéo dài, mở rộng
+extent|ɪkˈstent|n mức độ, phạm vi
+extinct|ɪkˈstɪŋkt|a tuyệt chủng
+extinction|ɪkˈstɪŋkʃn|n sự tuyệt chủng
+extraordinary|ɪkˈstrɔːdnri|a phi thường
+extreme|ɪkˈstriːm|a cực kỳ, cực đoan
+extremely|ɪkˈstriːmli|r vô cùng

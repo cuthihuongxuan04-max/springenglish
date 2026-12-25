@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Đề và đáp án của giáo viên, không đưa lên GitHub vì kho công khai
+/noi-dung-rieng/

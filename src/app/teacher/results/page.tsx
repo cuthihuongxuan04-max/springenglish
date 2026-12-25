@@ -1,0 +1,183 @@
+import Link from "next/link";
+import ActionForm from "@/components/action-form";
+import ClassNav from "@/components/class-nav";
+import PageShell from "@/components/page-shell";
+import UnitHardQuestions from "@/components/unit-hard-questions";
+import UnitClassSummary from "@/components/unit-summary";
+import { requireTeacherClass } from "@/lib/auth";
+import { formatDate } from "@/lib/dates";
+import {
+  formatScore,
+  listTitles,
+  loadClassData,
+  SESSIONS_PER_REPORT,
+  studentProgress,
+} from "@/lib/progress";
+import { sortByScores } from "@/lib/rank";
+import { loadUnitBank, summarizeUnits } from "@/lib/unit-bank";
+import { deleteMiniTest } from "./actions";
+
+type Member = {
+  student_id: string;
+  joined_at: string;
+  profiles: { full_name: string | null; email: string | null } | null;
+};
+
+export default async function TeacherResultsPage({
+  searchParams,
+}: PageProps<"/teacher/results">) {
+  const params = await searchParams;
+  const { supabase, role, classRow } = await requireTeacherClass(params.class);
+
+  const [{ data: members }, data, bank] = await Promise.all([
+    supabase
+      .from("class_members")
+      .select("student_id, joined_at, profiles(full_name, email)")
+      .eq("class_id", classRow.id)
+      .order("joined_at")
+      .overrideTypes<Member[], { merge: false }>(),
+    classRow.grade ? null : loadClassData(supabase, classRow.id),
+    loadUnitBank(supabase, classRow),
+  ]);
+
+  // Xếp theo điểm BTVN, bằng nhau thì so điểm mini test
+  const ranked =
+    data && members
+      ? sortByScores(
+          members.map((member) => ({
+            member,
+            progress: studentProgress(
+              data,
+              member.student_id,
+              member.profiles?.full_name,
+            ),
+          })),
+          ({ progress: { overall } }) => [
+            overall.homeworkAverage,
+            overall.testAverage,
+          ],
+        )
+      : [];
+
+  return (
+    <PageShell role={role} title={classRow.name}>
+      <ClassNav
+        classId={classRow.id}
+        grade={classRow.grade}
+        current="/teacher/results"
+      />
+
+      {members && bank ? (
+        <>
+          <UnitClassSummary
+            bank={bank}
+            students={members.map((member) => ({
+              id: member.student_id,
+              name: member.profiles?.full_name ?? member.profiles?.email,
+              summary: summarizeUnits(
+                bank,
+                member.student_id,
+                member.joined_at,
+              ),
+            }))}
+          />
+          <h2 className="mb-3 mt-8 font-medium">Câu cả lớp hay sai</h2>
+          <UnitHardQuestions supabase={supabase} classId={classRow.id} />
+        </>
+      ) : !members || !data ? (
+        <p className="text-sm text-red-600">
+          Không tải được kết quả, vui lòng tải lại trang.
+        </p>
+      ) : (
+        <>
+          <h2 className="mb-1 font-medium">Học sinh ({members.length})</h2>
+          <p className="mb-3 text-sm text-foreground/70">
+            Cứ đủ {SESSIONS_PER_REPORT} buổi điểm danh (tính cả buổi vắng), web
+            tự làm báo cáo cho từng em.
+          </p>
+          {members.length === 0 && (
+            <p className="text-sm text-foreground/70">
+              Lớp này chưa có học sinh nào.
+            </p>
+          )}
+          <ul className="flex flex-col gap-3">
+            {ranked.map(({ member, progress }) => {
+              const { overall, reports } = progress;
+              return (
+                <li key={member.student_id}>
+                  <Link
+                    href={`/teacher/results/${member.student_id}?class=${classRow.id}`}
+                    className="block rounded-2xl border border-accent-dark/20 px-4 py-3 hover:bg-accent-dark/5"
+                  >
+                    <span className="block break-words font-medium">
+                      {member.profiles?.full_name ?? member.profiles?.email}
+                    </span>
+                    <span className="block text-sm text-foreground/70">
+                      Nộp {overall.homeworkSubmitted}/{overall.homeworkTotal}{" "}
+                      bài
+                      {overall.homeworkAverage !== null &&
+                        `, BTVN ${formatScore(overall.homeworkAverage)}`}
+                      {overall.testAverage !== null &&
+                        `, mini test ${formatScore(overall.testAverage)}`}
+                    </span>
+                    {overall.missingTitles.length > 0 && (
+                      <span className="block break-words text-sm text-red-600">
+                        Còn thiếu: {listTitles(overall.missingTitles)}
+                      </span>
+                    )}
+                    <span className="text-sm text-accent-dark">
+                      {reports.length > 0
+                        ? `Đã có ${reports.length} báo cáo, còn ${progress.sessionsToNextReport} buổi tới báo cáo tiếp theo`
+                        : `Đã học ${progress.sessionCount}/${SESSIONS_PER_REPORT} buổi để có báo cáo đầu tiên`}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+
+          <div className="mb-3 mt-8 flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-medium">Mini test ({data.tests.length})</h2>
+            {members.length > 0 && (
+              <Link
+                href={`/teacher/results/test?class=${classRow.id}`}
+                className="rounded-full bg-accent-dark px-5 py-3 text-sm font-medium text-white"
+              >
+                Nhập điểm mini test
+              </Link>
+            )}
+          </div>
+          <ul className="flex flex-col divide-y divide-accent-dark/10 text-sm">
+            {[...data.tests].reverse().map((test) => (
+              <li
+                key={test.id}
+                className="flex flex-wrap items-start justify-between gap-3 py-3"
+              >
+                <Link
+                  href={`/teacher/results/test?class=${classRow.id}&id=${test.id}`}
+                  className="min-w-0 break-words"
+                >
+                  <span className="block font-medium text-accent-dark">
+                    {test.title}
+                  </span>
+                  <span className="text-foreground/70">
+                    {formatDate(test.held_on)}, {test.mini_test_scores.length}{" "}
+                    học sinh có điểm
+                  </span>
+                </Link>
+                <ActionForm
+                  action={deleteMiniTest}
+                  buttonLabel="Xóa"
+                  confirmMessage={`Xóa "${test.title}" và toàn bộ điểm của bài này? Không khôi phục lại được.`}
+                  quiet
+                >
+                  <input type="hidden" name="testId" value={test.id} />
+                </ActionForm>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </PageShell>
+  );
+}

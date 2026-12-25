@@ -1,0 +1,510 @@
+face|feɪs|n khuôn mặt|v đối mặt với
+facility|fəˈsɪləti|n cơ sở vật chất, tiện ích
+factor|ˈfæktə|n yếu tố
+factory|ˈfæktri|n nhà máy
+fail|feɪl|v thất bại, trượt
+failure|ˈfeɪljə|n sự thất bại
+fair|feə|a công bằng|n hội chợ
+faith|feɪθ|n niềm tin
+fake|feɪk|a giả|n đồ giả
+fame|feɪm|n danh tiếng
+familiar|fəˈmɪliə|a quen thuộc
+famous|ˈfeɪməs|a nổi tiếng
+fancy|ˈfænsi|v thích (+ V-ing)|a cầu kỳ
+fare|feə|n tiền vé (tàu, xe)
+farmer|ˈfɑːmə|n nông dân
+fascinating|ˈfæsɪneɪtɪŋ|a hấp dẫn, lôi cuốn
+fashion|ˈfæʃn|n thời trang
+fashionable|ˈfæʃnəbl|a hợp thời trang
+fast|fɑːst|a, r nhanh
+fault|fɔːlt|n lỗi, khuyết điểm
+favour|ˈfeɪvə|n sự giúp đỡ, ủng hộ|in favour of: ủng hộ
+favourite|ˈfeɪvərɪt|a yêu thích nhất
+fear|fɪə|n nỗi sợ|v sợ
+feature|ˈfiːtʃə|n đặc điểm|v có sự góp mặt của
+fee|fiː|n lệ phí
+female|ˈfiːmeɪl|a, n nữ, giống cái
+fence|fens|n hàng rào
+fertile|ˈfɜːtaɪl|a màu mỡ
+festival|ˈfestɪvl|n lễ hội
+fever|ˈfiːvə|n cơn sốt
+fiction|ˈfɪkʃn|n tiểu thuyết, truyện hư cấu
+field|fiːld|n cánh đồng; lĩnh vực
+fight|faɪt|v chiến đấu|n trận đánh
+figure|ˈfɪɡə|n con số; nhân vật; dáng người|figure out: tìm ra, hiểu ra
+finance|ˈfaɪnæns|n tài chính
+financial|faɪˈnænʃl|a thuộc tài chính
+find out||tìm ra, phát hiện
+fine|faɪn|a tốt, ổn|n tiền phạt
+firefighter|ˈfaɪəfaɪtə|n lính cứu hỏa
+firework|ˈfaɪəwɜːk|n pháo hoa
+firm|fɜːm|n công ty|a chắc chắn
+fit|fɪt|v vừa, hợp|a khỏe mạnh, cân đối
+fitness|ˈfɪtnəs|n sự khỏe khoắn
+fix|fɪks|v sửa chữa; cố định
+flat|flæt|n căn hộ|a phẳng
+flavour|ˈfleɪvə|n hương vị
+flexible|ˈfleksəbl|a linh hoạt
+float|fləʊt|v nổi, trôi
+flood|flʌd|n lũ lụt|v làm ngập
+flow|fləʊ|v chảy|n dòng chảy
+fluent|ˈfluːənt|a trôi chảy
+fluently|ˈfluːəntli|r một cách trôi chảy
+focus|ˈfəʊkəs|v tập trung (on)|n trọng tâm
+fold|fəʊld|v gấp
+folk|fəʊk|a dân gian|n người dân
+follow|ˈfɒləʊ|v theo, làm theo
+fond|fɒnd|a be fond of: thích
+fool|fuːl|n kẻ ngốc|v lừa
+footprint|ˈfʊtprɪnt|n dấu chân|carbon footprint: lượng khí thải carbon
+forbid|fəˈbɪd|v cấm
+force|fɔːs|n lực, sức mạnh|v ép buộc
+forecast|ˈfɔːkɑːst|n dự báo|v dự báo
+foreign|ˈfɒrən|a thuộc nước ngoài
+foreigner|ˈfɒrənə|n người nước ngoài
+forest|ˈfɒrɪst|n rừng
+forgive|fəˈɡɪv|v tha thứ
+formal|ˈfɔːml|a trang trọng
+former|ˈfɔːmə|a trước đây, cũ
+fortunate|ˈfɔːtʃənət|a may mắn
+fortunately|ˈfɔːtʃənətli|r may thay
+forward|ˈfɔːwəd|r về phía trước|look forward to: mong đợi (+ V-ing)
+fossil|ˈfɒsl|n hóa thạch|fossil fuel: nhiên liệu hóa thạch
+found|faʊnd|v thành lập; (quá khứ của find) tìm thấy
+foundation|faʊnˈdeɪʃn|n nền móng; tổ chức, quỹ
+fragile|ˈfrædʒaɪl|a dễ vỡ, mong manh
+frame|freɪm|n khung
+freedom|ˈfriːdəm|n sự tự do
+freeze|friːz|v đóng băng
+frequent|ˈfriːkwənt|a thường xuyên
+frequently|ˈfriːkwəntli|r thường xuyên
+fresh|freʃ|a tươi, mới
+friendly|ˈfrendli|a thân thiện
+friendship|ˈfrendʃɪp|n tình bạn
+frighten|ˈfraɪtn|v làm sợ hãi
+frightened|ˈfraɪtnd|a sợ hãi
+frustrated|frʌˈstreɪtɪd|a bực bội, nản lòng
+fuel|ˈfjuːəl|n nhiên liệu
+fulfil|fʊlˈfɪl|v hoàn thành, thực hiện (ước mơ)
+function|ˈfʌŋkʃn|n chức năng|v hoạt động
+fund|fʌnd|n quỹ|v cấp vốn
+fundamental|ˌfʌndəˈmentl|a cơ bản, nền tảng
+funeral|ˈfjuːnərəl|n đám tang
+furniture|ˈfɜːnɪtʃə|n đồ nội thất (không đếm được)
+furthermore|ˌfɜːðəˈmɔː|r hơn nữa
+future|ˈfjuːtʃə|n tương lai
+gain|ɡeɪn|v đạt được, thu được|n lợi ích
+gallery|ˈɡæləri|n phòng trưng bày
+gap|ɡæp|n khoảng trống, khoảng cách|generation gap: khoảng cách thế hệ
+garbage|ˈɡɑːbɪdʒ|n rác
+gather|ˈɡæðə|v tụ họp; thu thập
+gathering|ˈɡæðərɪŋ|n buổi tụ họp
+gender|ˈdʒendə|n giới tính
+general|ˈdʒenrəl|a chung, tổng quát|in general: nhìn chung
+generate|ˈdʒenəreɪt|v tạo ra, sản xuất
+generous|ˈdʒenərəs|a hào phóng
+gentle|ˈdʒentl|a nhẹ nhàng, dịu dàng
+genuine|ˈdʒenjuɪn|a thật, chân thật
+get along with||hòa thuận với
+get on with||hòa thuận với
+get over||vượt qua
+get rid of||loại bỏ
+giant|ˈdʒaɪənt|a khổng lồ|n người khổng lồ
+gift|ɡɪft|n món quà; năng khiếu
+gifted|ˈɡɪftɪd|a có năng khiếu
+give up||từ bỏ (+ V-ing)
+glance|ɡlɑːns|v liếc nhìn|n cái liếc
+global|ˈɡləʊbl|a toàn cầu
+global warming||sự nóng lên toàn cầu
+go off||(chuông) reo; nổ; (đồ ăn) hỏng
+go through||trải qua
+goal|ɡəʊl|n mục tiêu; bàn thắng
+goods|ɡʊdz|n hàng hóa
+govern|ˈɡʌvn|v cai trị, quản lý
+grab|ɡræb|v chộp lấy
+grade|ɡreɪd|n điểm số; lớp
+gradual|ˈɡrædʒuəl|a dần dần
+graduate|ˈɡrædʒueɪt|v tốt nghiệp|n /ˈɡrædʒuət/ người tốt nghiệp
+grand|ɡrænd|a hùng vĩ, lớn
+grant|ɡrɑːnt|v cấp, ban cho|n tiền trợ cấp
+grateful|ˈɡreɪtfl|a biết ơn
+greenhouse|ˈɡriːnhaʊs|n nhà kính|greenhouse gas: khí nhà kính
+greet|ɡriːt|v chào hỏi
+greeting|ˈɡriːtɪŋ|n lời chào
+grocery|ˈɡrəʊsəri|n hàng tạp hóa
+ground|ɡraʊnd|n mặt đất
+grow up||lớn lên, trưởng thành
+growth|ɡrəʊθ|n sự tăng trưởng
+guarantee|ˌɡærənˈtiː|v đảm bảo|n sự bảo đảm
+guess|ɡes|v đoán|n sự phỏng đoán
+guest|ɡest|n khách
+guidance|ˈɡaɪdns|n sự hướng dẫn
+guide|ɡaɪd|n hướng dẫn viên; sách hướng dẫn|v hướng dẫn
+guilty|ˈɡɪlti|a có tội, thấy có lỗi
+habit|ˈhæbɪt|n thói quen
+habitat|ˈhæbɪtæt|n môi trường sống (của động thực vật)
+hand down||truyền lại (cho thế hệ sau)
+handicraft|ˈhændikrɑːft|n đồ thủ công, nghề thủ công
+handle|ˈhændl|v xử lý|n tay cầm
+hang|hæŋ|v treo
+hang out||đi chơi (với bạn)
+happen|ˈhæpən|v xảy ra
+happiness|ˈhæpinəs|n hạnh phúc
+harbour|ˈhɑːbə|n bến cảng
+hardly|ˈhɑːdli|r hầu như không
+hardship|ˈhɑːdʃɪp|n sự gian khổ
+hard-working|ˌhɑːd ˈwɜːkɪŋ|a chăm chỉ
+harm|hɑːm|n tác hại|v gây hại
+harmful|ˈhɑːmfl|a có hại
+harsh|hɑːʃ|a khắc nghiệt, gay gắt
+harvest|ˈhɑːvɪst|n vụ thu hoạch|v thu hoạch
+hate|heɪt|v ghét
+headache|ˈhedeɪk|n đau đầu
+health|helθ|n sức khỏe
+healthy|ˈhelθi|a khỏe mạnh, tốt cho sức khỏe
+heat|hiːt|n nhiệt, cái nóng|v làm nóng
+height|haɪt|n chiều cao
+helmet|ˈhelmɪt|n mũ bảo hiểm
+helpful|ˈhelpfl|a hữu ích, hay giúp đỡ
+heritage|ˈherɪtɪdʒ|n di sản
+hero|ˈhɪərəʊ|n anh hùng
+hesitate|ˈhezɪteɪt|v do dự
+hidden|ˈhɪdn|a ẩn, bị giấu
+hide|haɪd|v giấu, trốn
+highland|ˈhaɪlənd|n cao nguyên
+highlight|ˈhaɪlaɪt|v làm nổi bật|n điểm nổi bật
+hike|haɪk|v đi bộ đường dài|n chuyến đi bộ
+hire|ˈhaɪə|v thuê
+historic|hɪˈstɒrɪk|a có ý nghĩa lịch sử
+historical|hɪˈstɒrɪkl|a thuộc về lịch sử
+hold|həʊld|v cầm, giữ; tổ chức
+homeless|ˈhəʊmləs|a vô gia cư
+honest|ˈɒnɪst|a trung thực
+honour|ˈɒnə|n vinh dự|v tôn vinh
+hopeless|ˈhəʊpləs|a vô vọng
+horrible|ˈhɒrəbl|a kinh khủng
+horror|ˈhɒrə|n sự kinh hãi|horror film: phim kinh dị
+hospitable|hɒˈspɪtəbl|a hiếu khách
+hospitality|ˌhɒspɪˈtæləti|n lòng hiếu khách
+host|həʊst|n chủ nhà, người dẫn chương trình|v đăng cai, tổ chức
+household|ˈhaʊshəʊld|n hộ gia đình
+housework|ˈhaʊswɜːk|n việc nhà
+huge|hjuːdʒ|a khổng lồ
+human|ˈhjuːmən|n con người|a thuộc con người
+humid|ˈhjuːmɪd|a ẩm ướt
+humorous|ˈhjuːmərəs|a hài hước
+hunger|ˈhʌŋɡə|n cơn đói, nạn đói
+hunt|hʌnt|v săn bắt
+hurry|ˈhʌri|v vội vàng|in a hurry: đang vội
+hurt|hɜːt|v làm đau, tổn thương
+ideal|aɪˈdiːəl|a lý tưởng
+identify|aɪˈdentɪfaɪ|v nhận ra, xác định
+identity|aɪˈdentəti|n danh tính, bản sắc
+ignore|ɪɡˈnɔː|v phớt lờ
+illegal|ɪˈliːɡl|a bất hợp pháp
+illness|ˈɪlnəs|n căn bệnh
+illustrate|ˈɪləstreɪt|v minh họa
+image|ˈɪmɪdʒ|n hình ảnh
+imagination|ɪˌmædʒɪˈneɪʃn|n trí tưởng tượng
+imaginative|ɪˈmædʒɪnətɪv|a giàu trí tưởng tượng
+imagine|ɪˈmædʒɪn|v tưởng tượng
+immediate|ɪˈmiːdiət|a ngay lập tức
+immediately|ɪˈmiːdiətli|r ngay lập tức
+immigrant|ˈɪmɪɡrənt|n người nhập cư
+impact|ˈɪmpækt|n tác động
+impatient|ɪmˈpeɪʃnt|a thiếu kiên nhẫn
+implement|ˈɪmplɪment|v thực hiện, thi hành
+import|ɪmˈpɔːt|v nhập khẩu|n /ˈɪmpɔːt/ hàng nhập khẩu
+importance|ɪmˈpɔːtns|n tầm quan trọng
+impossible|ɪmˈpɒsəbl|a không thể
+impress|ɪmˈpres|v gây ấn tượng
+impression|ɪmˈpreʃn|n ấn tượng
+impressive|ɪmˈpresɪv|a ấn tượng
+improve|ɪmˈpruːv|v cải thiện
+improvement|ɪmˈpruːvmənt|n sự cải thiện
+include|ɪnˈkluːd|v bao gồm
+income|ˈɪnkʌm|n thu nhập
+increase|ɪnˈkriːs|v tăng|n /ˈɪŋkriːs/ sự tăng
+increasingly|ɪnˈkriːsɪŋli|r ngày càng
+incredible|ɪnˈkredəbl|a khó tin, tuyệt vời
+indeed|ɪnˈdiːd|r thực vậy, quả thật
+independent|ˌɪndɪˈpendənt|a độc lập
+indicate|ˈɪndɪkeɪt|v chỉ ra
+indigo|ˈɪndɪɡəʊ|n màu chàm
+individual|ˌɪndɪˈvɪdʒuəl|n cá nhân|a riêng lẻ
+indoor|ˈɪndɔː|a trong nhà
+industrial|ɪnˈdʌstriəl|a thuộc công nghiệp
+industry|ˈɪndəstri|n ngành công nghiệp
+inequality|ˌɪnɪˈkwɒləti|n sự bất bình đẳng
+influence|ˈɪnfluəns|n sự ảnh hưởng|v ảnh hưởng
+inform|ɪnˈfɔːm|v thông báo
+informal|ɪnˈfɔːml|a không trang trọng, thân mật
+information|ˌɪnfəˈmeɪʃn|n thông tin (không đếm được)
+ingredient|ɪnˈɡriːdiənt|n nguyên liệu, thành phần
+inhabitant|ɪnˈhæbɪtənt|n cư dân
+initial|ɪˈnɪʃl|a ban đầu
+initiative|ɪˈnɪʃətɪv|n sáng kiến
+injure|ˈɪndʒə|v làm bị thương
+injury|ˈɪndʒəri|n chấn thương
+innocent|ˈɪnəsnt|a vô tội, ngây thơ
+innovation|ˌɪnəˈveɪʃn|n sự đổi mới
+inspiration|ˌɪnspəˈreɪʃn|n nguồn cảm hứng
+inspire|ɪnˈspaɪə|v truyền cảm hứng
+install|ɪnˈstɔːl|v lắp đặt, cài đặt
+instance|ˈɪnstəns|n ví dụ|for instance: ví dụ
+instant|ˈɪnstənt|a ngay lập tức; ăn liền
+institution|ˌɪnstɪˈtjuːʃn|n cơ quan, tổ chức
+instruct|ɪnˈstrʌkt|v hướng dẫn, chỉ dẫn
+instruction|ɪnˈstrʌkʃn|n lời chỉ dẫn
+instructor|ɪnˈstrʌktə|n người hướng dẫn
+instrument|ˈɪnstrəmənt|n nhạc cụ; dụng cụ
+intelligence|ɪnˈtelɪdʒəns|n trí thông minh
+intelligent|ɪnˈtelɪdʒənt|a thông minh
+intend|ɪnˈtend|v dự định (+ to V)
+intention|ɪnˈtenʃn|n ý định
+interact|ˌɪntərˈækt|v tương tác
+interaction|ˌɪntərˈækʃn|n sự tương tác
+interest|ˈɪntrəst|n sự quan tâm, sở thích; lãi
+interested|ˈɪntrəstɪd|a quan tâm, thích (in)
+international|ˌɪntəˈnæʃnəl|a quốc tế
+interpret|ɪnˈtɜːprɪt|v hiểu là; phiên dịch
+interrupt|ˌɪntəˈrʌpt|v ngắt lời, làm gián đoạn
+interview|ˈɪntəvjuː|n cuộc phỏng vấn|v phỏng vấn
+introduce|ˌɪntrəˈdjuːs|v giới thiệu
+introduction|ˌɪntrəˈdʌkʃn|n sự giới thiệu, phần mở đầu
+invade|ɪnˈveɪd|v xâm lược
+invent|ɪnˈvent|v phát minh
+invention|ɪnˈvenʃn|n phát minh
+invest|ɪnˈvest|v đầu tư
+investigate|ɪnˈvestɪɡeɪt|v điều tra
+investment|ɪnˈvestmənt|n sự đầu tư
+invitation|ˌɪnvɪˈteɪʃn|n lời mời
+invite|ɪnˈvaɪt|v mời
+involve|ɪnˈvɒlv|v bao gồm, liên quan đến
+island|ˈaɪlənd|n hòn đảo
+isolated|ˈaɪsəleɪtɪd|a bị cô lập, hẻo lánh
+issue|ˈɪʃuː|n vấn đề; số báo|v phát hành
+item|ˈaɪtəm|n món đồ, mục
+jealous|ˈdʒeləs|a ghen tị
+jewellery|ˈdʒuːəlri|n trang sức
+journalist|ˈdʒɜːnəlɪst|n nhà báo
+journey|ˈdʒɜːni|n chuyến đi, hành trình
+joy|dʒɔɪ|n niềm vui
+judge|dʒʌdʒ|v đánh giá|n thẩm phán, giám khảo
+justice|ˈdʒʌstɪs|n công lý
+keen|kiːn|a keen on: say mê, thích
+keep up with||theo kịp
+kidnap|ˈkɪdnæp|v bắt cóc
+knit|nɪt|v đan (len)
+knock|nɒk|v gõ|n tiếng gõ
+knowledge|ˈnɒlɪdʒ|n kiến thức
+label|ˈleɪbl|n nhãn|v dán nhãn
+laboratory|ləˈbɒrətri|n phòng thí nghiệm
+labour|ˈleɪbə|n lao động
+lack|læk|n sự thiếu|v thiếu
+lamp|læmp|n đèn
+land|lænd|n đất|v hạ cánh
+landfill|ˈlændfɪl|n bãi chôn lấp rác
+landscape|ˈlændskeɪp|n phong cảnh
+landslide|ˈlændslaɪd|n sạt lở đất
+language|ˈlæŋɡwɪdʒ|n ngôn ngữ
+lantern|ˈlæntən|n đèn lồng
+lately|ˈleɪtli|r gần đây
+laugh|lɑːf|v cười
+laughter|ˈlɑːftə|n tiếng cười
+launch|lɔːntʃ|v ra mắt, phóng|n sự ra mắt
+laundry|ˈlɔːndri|n đồ giặt, việc giặt giũ
+law|lɔː|n luật
+lawyer|ˈlɔːjə|n luật sư
+layer|ˈleɪə|n lớp, tầng
+lazy|ˈleɪzi|a lười
+lead|liːd|v dẫn dắt|n vị trí dẫn đầu|lead to: dẫn đến
+leader|ˈliːdə|n người lãnh đạo
+leaflet|ˈliːflət|n tờ rơi
+leather|ˈleðə|n da (thuộc)
+lecture|ˈlektʃə|n bài giảng
+legal|ˈliːɡl|a hợp pháp
+legend|ˈledʒənd|n truyền thuyết; huyền thoại
+leisure|ˈleʒə|n thời gian rảnh
+lend|lend|v cho mượn
+length|leŋθ|n chiều dài
+let down||làm thất vọng
+level|ˈlevl|n mức độ, trình độ
+liberty|ˈlɪbəti|n sự tự do
+lie|laɪ|v nằm; nói dối|n lời nói dối
+life expectancy||tuổi thọ trung bình
+lifestyle|ˈlaɪfstaɪl|n lối sống
+lifetime|ˈlaɪftaɪm|n cả đời
+lift|lɪft|v nâng lên|n thang máy
+likely|ˈlaɪkli|a có khả năng xảy ra
+limit|ˈlɪmɪt|n giới hạn|v hạn chế
+limited|ˈlɪmɪtɪd|a có hạn
+link|lɪŋk|n mối liên kết|v liên kết|be linked to: có liên quan đến
+liquid|ˈlɪkwɪd|n chất lỏng
+literature|ˈlɪtrətʃə|n văn học
+litter|ˈlɪtə|n rác vứt bừa|v xả rác
+lively|ˈlaɪvli|a sôi động
+living standard||mức sống
+load|ləʊd|n tải, khối lượng|v chất lên
+local|ˈləʊkl|a thuộc địa phương|n người địa phương
+locate|ləʊˈkeɪt|v xác định vị trí|be located in: nằm ở
+location|ləʊˈkeɪʃn|n địa điểm, vị trí
+lock|lɒk|v khóa|n ổ khóa
+lonely|ˈləʊnli|a cô đơn
+long-term|ˌlɒŋ ˈtɜːm|a dài hạn
+look after||chăm sóc
+look down on||coi thường
+look for||tìm kiếm
+look up||tra cứu
+look up to||kính trọng, ngưỡng mộ
+loose|luːs|a lỏng, rộng
+loss|lɒs|n sự mất mát
+loyal|ˈlɔɪəl|a trung thành
+luck|lʌk|n sự may mắn
+luggage|ˈlʌɡɪdʒ|n hành lý (không đếm được)
+luxury|ˈlʌkʃəri|n sự xa xỉ
+magnificent|mæɡˈnɪfɪsnt|a tráng lệ
+main|meɪn|a chính
+mainly|ˈmeɪnli|r chủ yếu
+maintain|meɪnˈteɪn|v duy trì, bảo dưỡng
+major|ˈmeɪdʒə|a chính, lớn|n chuyên ngành
+majority|məˈdʒɒrəti|n đa số
+make sure||đảm bảo, chắc chắn rằng
+make use of||tận dụng
+male|meɪl|a, n nam, giống đực
+manage|ˈmænɪdʒ|v quản lý; xoay xở được (+ to V)
+manager|ˈmænɪdʒə|n người quản lý
+manner|ˈmænə|n cách thức|manners: phép lịch sự
+manual|ˈmænjuəl|a bằng tay, thủ công|n sách hướng dẫn
+manufacture|ˌmænjuˈfæktʃə|v sản xuất
+marriage|ˈmærɪdʒ|n hôn nhân
+masterpiece|ˈmɑːstəpiːs|n kiệt tác
+material|məˈtɪəriəl|n chất liệu, tài liệu
+matter|ˈmætə|n vấn đề|v quan trọng
+mature|məˈtʃʊə|a trưởng thành, chín chắn
+maximum|ˈmæksɪməm|n, a tối đa
+meal|miːl|n bữa ăn
+meaningful|ˈmiːnɪŋfl|a có ý nghĩa
+means|miːnz|n phương tiện, cách thức
+meanwhile|ˈmiːnwaɪl|r trong khi đó
+measure|ˈmeʒə|v đo|n biện pháp
+media|ˈmiːdiə|n truyền thông|social media: mạng xã hội
+medical|ˈmedɪkl|a thuộc y tế
+medicine|ˈmedsn|n thuốc; y học
+medium|ˈmiːdiəm|a trung bình
+melt|melt|v tan chảy
+member|ˈmembə|n thành viên
+memorable|ˈmemərəbl|a đáng nhớ
+memorise|ˈmeməraɪz|v học thuộc
+memory|ˈmeməri|n trí nhớ; kỷ niệm
+mental|ˈmentl|a thuộc tinh thần, trí óc
+mention|ˈmenʃn|v đề cập
+mess|mes|n sự bừa bộn
+method|ˈmeθəd|n phương pháp
+migrate|maɪˈɡreɪt|v di cư
+mild|maɪld|a nhẹ, ôn hòa
+military|ˈmɪlətri|a thuộc quân sự
+mind|maɪnd|n tâm trí|v phiền, để ý (+ V-ing)
+mineral|ˈmɪnərəl|n khoáng chất
+minimum|ˈmɪnɪməm|n, a tối thiểu
+minor|ˈmaɪnə|a nhỏ, không quan trọng
+minority|maɪˈnɒrəti|n thiểu số
+miracle|ˈmɪrəkl|n phép màu
+miserable|ˈmɪzrəbl|a khổ sở
+mislead|ˌmɪsˈliːd|v làm cho hiểu lầm
+miss|mɪs|v bỏ lỡ; nhớ (ai)
+missing|ˈmɪsɪŋ|a bị thiếu, mất tích
+mission|ˈmɪʃn|n nhiệm vụ, sứ mệnh
+misunderstand|ˌmɪsʌndəˈstænd|v hiểu lầm
+mixture|ˈmɪkstʃə|n hỗn hợp
+modern|ˈmɒdn|a hiện đại
+modest|ˈmɒdɪst|a khiêm tốn; (quần áo) kín đáo
+monitor|ˈmɒnɪtə|v theo dõi|n màn hình
+monument|ˈmɒnjumənt|n tượng đài, di tích
+mood|muːd|n tâm trạng
+moreover|mɔːrˈəʊvə|r hơn nữa
+motivate|ˈməʊtɪveɪt|v tạo động lực
+motivation|ˌməʊtɪˈveɪʃn|n động lực
+mountainous|ˈmaʊntənəs|a nhiều núi
+movement|ˈmuːvmənt|n sự chuyển động; phong trào
+multicultural|ˌmʌltiˈkʌltʃərəl|a đa văn hóa
+murder|ˈmɜːdə|n vụ giết người|v giết
+muscle|ˈmʌsl|n cơ bắp
+mysterious|mɪˈstɪəriəs|a bí ẩn
+mystery|ˈmɪstri|n điều bí ẩn
+narrow|ˈnærəʊ|a hẹp
+nation|ˈneɪʃn|n quốc gia
+national|ˈnæʃnəl|a thuộc quốc gia
+native|ˈneɪtɪv|a bản địa, bản xứ
+natural|ˈnætʃrəl|a tự nhiên
+nature|ˈneɪtʃə|n thiên nhiên; bản chất
+neat|niːt|a gọn gàng
+necessary|ˈnesəsəri|a cần thiết
+negative|ˈneɡətɪv|a tiêu cực; phủ định
+neglect|nɪˈɡlekt|v bỏ bê
+neighbour|ˈneɪbə|n hàng xóm
+neighbourhood|ˈneɪbəhʊd|n khu dân cư, vùng lân cận
+neither|ˈnaɪðə|c neither ... nor: không ... cũng không
+nervous|ˈnɜːvəs|a hồi hộp, lo lắng
+nevertheless|ˌnevəðəˈles|r tuy nhiên
+nightmare|ˈnaɪtmeə|n ác mộng
+noisy|ˈnɔɪzi|a ồn ào
+normal|ˈnɔːml|a bình thường
+notable|ˈnəʊtəbl|a đáng chú ý
+novel|ˈnɒvl|n tiểu thuyết|a mới lạ
+nowadays|ˈnaʊədeɪz|r ngày nay
+nuclear|ˈnjuːkliə|a hạt nhân|nuclear family: gia đình hai thế hệ
+numerous|ˈnjuːmərəs|a nhiều
+nutrient|ˈnjuːtriənt|n chất dinh dưỡng
+nutrition|njuˈtrɪʃn|n dinh dưỡng
+nutritious|njuˈtrɪʃəs|a bổ dưỡng
+obesity|əʊˈbiːsəti|n béo phì
+obey|əˈbeɪ|v tuân theo
+object|ˈɒbdʒɪkt|n đồ vật|v /əbˈdʒekt/ phản đối (to)
+objective|əbˈdʒektɪv|n mục tiêu|a khách quan
+observe|əbˈzɜːv|v quan sát; tuân theo
+obstacle|ˈɒbstəkl|n trở ngại
+obtain|əbˈteɪn|v đạt được, có được
+obvious|ˈɒbviəs|a rõ ràng
+occasion|əˈkeɪʒn|n dịp
+occasionally|əˈkeɪʒnəli|r thỉnh thoảng
+occupation|ˌɒkjuˈpeɪʃn|n nghề nghiệp
+occur|əˈkɜː|v xảy ra
+ocean|ˈəʊʃn|n đại dương
+odd|ɒd|a kỳ quặc; lẻ
+offer|ˈɒfə|v đề nghị, cung cấp|n lời đề nghị
+official|əˈfɪʃl|a chính thức|n quan chức
+operate|ˈɒpəreɪt|v vận hành; phẫu thuật
+operation|ˌɒpəˈreɪʃn|n sự vận hành; ca phẫu thuật
+opinion|əˈpɪnjən|n ý kiến
+opponent|əˈpəʊnənt|n đối thủ
+opportunity|ˌɒpəˈtjuːnəti|n cơ hội
+oppose|əˈpəʊz|v phản đối
+opt|ɒpt|v opt for: chọn
+optimistic|ˌɒptɪˈmɪstɪk|a lạc quan
+oral|ˈɔːrəl|a bằng miệng, nói
+order|ˈɔːdə|n thứ tự; mệnh lệnh; đơn hàng|v ra lệnh; gọi món|in order to: để
+ordinary|ˈɔːdnri|a bình thường
+organ|ˈɔːɡən|n cơ quan (cơ thể)
+organic|ɔːˈɡænɪk|a hữu cơ
+organisation|ˌɔːɡənaɪˈzeɪʃn|n tổ chức
+organization|ˌɔːɡənaɪˈzeɪʃn|n tổ chức
+organise|ˈɔːɡənaɪz|v tổ chức, sắp xếp
+organize|ˈɔːɡənaɪz|v tổ chức, sắp xếp
+origin|ˈɒrɪdʒɪn|n nguồn gốc
+original|əˈrɪdʒənl|a ban đầu; độc đáo
+originate|əˈrɪdʒɪneɪt|v bắt nguồn
+orphan|ˈɔːfn|n trẻ mồ côi
+orphanage|ˈɔːfənɪdʒ|n trại trẻ mồ côi
+otherwise|ˈʌðəwaɪz|r nếu không thì
+outcome|ˈaʊtkʌm|n kết quả
+outdoor|ˈaʊtdɔː|a ngoài trời
+outline|ˈaʊtlaɪn|n dàn ý|v phác thảo
+outstanding|aʊtˈstændɪŋ|a nổi bật, xuất sắc
+overall|ˌəʊvərˈɔːl|a, r tổng thể, nhìn chung
+overcome|ˌəʊvəˈkʌm|v vượt qua
+overseas|ˌəʊvəˈsiːz|r, a ở nước ngoài
+overwhelmed|ˌəʊvəˈwelmd|a choáng ngợp, quá tải
+owe|əʊ|v nợ; mang ơn
+own|əʊn|v sở hữu|a riêng
+owner|ˈəʊnə|n chủ sở hữu

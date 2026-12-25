@@ -1,0 +1,96 @@
+import Link from "next/link";
+import DueDate from "@/components/due-date";
+import ChoiceButtons from "@/components/choice-buttons";
+import PageShell from "@/components/page-shell";
+import { requireStudentClass } from "@/lib/auth";
+import {
+  countStages,
+  parseStage,
+  stageLabels,
+  skillLabels,
+  isUnfinished,
+  submissionStatus,
+  type SubmissionSummary,
+} from "@/lib/homework";
+
+type AssignmentRow = {
+  id: string;
+  title: string;
+  skill: string;
+  stage: string;
+  due_at: string;
+  submissions: SubmissionSummary[];
+};
+
+export default async function StudentHomeworkPage({
+  searchParams,
+}: PageProps<"/student/homework">) {
+  const params = await searchParams;
+  const stage = parseStage(params.stage);
+  const { supabase, studentClass } = await requireStudentClass(
+    params.class,
+    "lessons",
+  );
+
+  const { data: assignments, error } = await supabase
+    .from("assignments")
+    .select(
+      "id, title, skill, stage, due_at, submissions(submitted_at, score, graded_at, homework_state)",
+    )
+    .eq("class_id", studentClass.id)
+    .order("due_at", { ascending: false })
+    .overrideTypes<AssignmentRow[], { merge: false }>();
+
+  const items = (assignments ?? []).filter((item) => item.stage === stage);
+
+  return (
+    <PageShell
+      role="student"
+      title="Bài tập"
+      subtitle={studentClass.name}
+      studentClass={studentClass}
+    >
+      <div className="flex flex-col gap-3">
+        {error && (
+          <p className="text-sm text-red-600">
+            Không tải được danh sách bài tập, em tải lại trang nhé.
+          </p>
+        )}
+        {assignments?.length === 0 && (
+          <p className="text-sm text-foreground/70">Lớp chưa có bài tập nào.</p>
+        )}
+        {assignments && assignments.length > 0 && (
+          <ChoiceButtons
+            options={stageLabels}
+            param="stage"
+            path="/student/homework"
+            classId={studentClass.id}
+            selected={stage}
+            counts={countStages(assignments)}
+          />
+        )}
+        {stage && items.length === 0 && !error && (
+          <p className="text-sm text-foreground/70">Phần này chưa có bài.</p>
+        )}
+        {items.map((item) => (
+          <Link
+            key={item.id}
+            href={`/student/homework/${item.id}`}
+            className="rounded-2xl border border-accent-dark/20 px-4 py-3 hover:bg-accent-dark/5"
+          >
+            <span className="block break-words font-medium">{item.title}</span>
+            <span className="block text-sm text-foreground/70">
+              {skillLabels[item.skill]}
+            </span>
+            <DueDate dueAt={item.due_at} />
+            <span
+              className={`text-sm ${isUnfinished(item.submissions[0]) ? "font-medium text-red-600" : "text-accent-dark"}`}
+            >
+              {submissionStatus(item.due_at, item.submissions[0])}
+            </span>
+          </Link>
+        ))}
+      </div>
+    </PageShell>
+  );
+}

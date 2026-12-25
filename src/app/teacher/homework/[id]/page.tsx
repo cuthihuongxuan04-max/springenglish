@@ -1,0 +1,456 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import ActionForm from "@/components/action-form";
+import AiGradeButton from "@/components/ai-grade-button";
+import AiGradeResult from "@/components/ai-grade-result";
+import AiKeyField from "@/components/ai-key-field";
+import AnswerKeyField from "@/components/answer-key-field";
+import { AnswerReview } from "@/components/answer-sheet";
+import DeleteAssignmentButton from "@/components/delete-assignment-button";
+import FileLinks from "@/components/file-links";
+import GradeFields from "@/components/grade-fields";
+import GuideField from "@/components/guide-field";
+import PageShell from "@/components/page-shell";
+import ReviewDueForm from "@/components/review-due-form";
+import WorksheetField from "@/components/worksheet-field";
+import WorksheetReview from "@/components/worksheet-review";
+import { formatAnswerKey, type Question } from "@/lib/answer-key";
+import { requireArea } from "@/lib/auth";
+import {
+  hasContent,
+  questionLabels,
+  splitScripts,
+  type SavedGuide,
+  type ScriptPractice,
+} from "@/lib/guide";
+import {
+  formatDateTime,
+  isUnfinished,
+  linkFiles,
+  skillLabels,
+  stageLabels,
+  submissionStatus,
+  type AiGrade,
+  type StoredFile,
+  type Submission,
+} from "@/lib/homework";
+import { aiGradingEnabled } from "@/lib/homework-ai";
+import { exercisesOf, sheetExercises, type Sheet } from "@/lib/worksheet";
+import {
+  gradeSubmission,
+  saveAiKey,
+  saveAnswerKey,
+  saveWorksheet,
+} from "../actions";
+
+// AI đọc một bài dài có thể mất vài phút
+export const maxDuration = 300;
+
+type AssignmentDetail = {
+  id: string;
+  class_id: string;
+  title: string;
+  instructions: string;
+  skill: string;
+  stage: string;
+  due_at: string;
+  review_due_at: string | null;
+  files: StoredFile[];
+  questions: Question[];
+  sheet: Sheet | null;
+  classes: { name: string };
+  assignment_ai_keys: { content: string } | null;
+  submissions: (Submission & {
+    submission_ai_grades: { result: AiGrade; created_at: string } | null;
+  })[];
+};
+
+type Member = {
+  student_id: string;
+  profiles: { full_name: string | null; email: string | null } | null;
+};
+
+export default async function TeacherAssignmentPage({
+  params,
+}: PageProps<"/teacher/homework/[id]">) {
+  const { id } = await params;
+  const { supabase, role } = await requireArea("teacher");
+
+  const { data: assignment } = await supabase
+    .from("assignments")
+    .select(
+      "id, class_id, title, instructions, skill, stage, due_at, review_due_at, files, classes(name), questions, sheet, submissions(id, student_id, content, files, submitted_at, score, feedback, graded_at, answers, results, homework_state, submission_ai_grades(result, created_at)), assignment_ai_keys(content)",
+    )
+    .eq("id", id)
+    .maybeSingle()
+    .overrideTypes<AssignmentDetail, { merge: false }>();
+
+  if (!assignment) {
+    notFound();
+  }
+
+  const [
+    { data: members, error },
+    { data: savedKey },
+    links,
+    { data: guide },
+    { data: practices },
+  ] = await Promise.all([
+    supabase
+      .from("class_members")
+      .select("student_id, profiles(full_name, email)")
+      .eq("class_id", assignment.class_id)
+      .order("joined_at")
+      .overrideTypes<Member[], { merge: false }>(),
+    supabase
+      .from("assignment_keys")
+      .select("answers")
+      .eq("assignment_id", id)
+      .maybeSingle()
+      .overrideTypes<{ answers: string[][] }, { merge: false }>(),
+    linkFiles(supabase, [
+      ...assignment.files,
+      ...assignment.submissions.flatMap((item) => item.files),
+    ]),
+    supabase
+      .from("assignment_guides")
+      .select("script, items, ready, updated_at")
+      .eq("assignment_id", id)
+      .maybeSingle()
+      .overrideTypes<SavedGuide, { merge: false }>(),
+    supabase
+      .from("script_practices")
+      .select("student_id, results")
+      .eq("assignment_id", id)
+      .overrideTypes<
+        (Pick<ScriptPractice, "results"> & { student_id: string })[],
+        { merge: false }
+      >(),
+  ]);
+
+  const keyText = formatAnswerKey(
+    assignment.questions,
+    savedKey?.answers ?? [],
+  );
+
+  const solution = guide?.items.some(hasContent)
+    ? {
+        items: guide.items,
+        labels: questionLabels(assignment.questions, exercisesOf(assignment)),
+      }
+    : undefined;
+
+  // Bài làm trên web thì web đã tự chấm, không có file nào cho AI đọc
+  const useAi = aiGradingEnabled() && !assignment.sheet;
+  // Học sinh nộp lại thì kết quả AI chấm bài cũ không còn đúng
+  const aiGradeOf = ({
+    submission_ai_grades: ai,
+    submitted_at,
+  }: AssignmentDetail["submissions"][number]) =>
+    ai && new Date(ai.created_at) > new Date(submitted_at) ? ai : null;
+  const waiting = assignment.submissions.filter(
+    (item) =>
+      !item.graded_at &&
+      !aiGradeOf(item) &&
+      (item.files.length > 0 || item.content),
+  );
+
+  return (
+    <PageShell
+      role={role}
+      title={assignment.title}
+      subtitle={`${assignment.classes.name}, ${stageLabels[assignment.stage]}, ${skillLabels[assignment.skill]}`}
+      dueAt={assignment.due_at}
+    >
+      <div className="flex flex-col gap-3">
+        {assignment.instructions && (
+          <p className="whitespace-pre-wrap break-words">
+            {assignment.instructions}
+          </p>
+        )}
+        <FileLinks files={assignment.files} links={links} />
+        {assignment.submissions.length === 0 && (
+          <DeleteAssignmentButton
+            assignmentId={assignment.id}
+            classId={assignment.class_id}
+            files={assignment.files}
+          />
+        )}
+        {(assignment.sheet || assignment.submissions.length === 0) && (
+          <details className="rounded-2xl border border-accent-dark/20 px-4 py-3">
+            <summary className="cursor-pointer font-medium text-accent-dark">
+              {assignment.sheet
+                ? `Đề và đáp án trên web (${assignment.questions.length} câu)`
+                : "Cho học sinh làm bài trên web"}
+            </summary>
+            <div className="mt-4">
+              <ActionForm
+                action={saveWorksheet}
+                buttonLabel="Lưu"
+                confirmMessage={
+                  assignment.submissions.length > 0
+                    ? "Web sẽ chấm lại các bài đã nộp theo đáp án mới. Điểm và nhận xét bạn đã sửa tay sẽ bị thay. Tiếp tục?"
+                    : undefined
+                }
+              >
+                <input
+                  type="hidden"
+                  name="assignmentId"
+                  value={assignment.id}
+                />
+                <WorksheetField
+                  key={assignment.sheet ? "edit" : "new"}
+                  answersOnly={assignment.submissions.length > 0}
+                  initial={
+                    assignment.sheet && {
+                      sheet: assignment.sheet,
+                      key: assignment.questions.map(
+                        ({ section, label }, index) => ({
+                          section,
+                          label,
+                          accepted: savedKey?.answers[index] ?? [],
+                        }),
+                      ),
+                    }
+                  }
+                />
+              </ActionForm>
+            </div>
+          </details>
+        )}
+        {!assignment.sheet && (
+          <details className="rounded-2xl border border-accent-dark/20 px-4 py-3">
+            <summary className="cursor-pointer font-medium text-accent-dark">
+              {assignment.questions.length > 0
+                ? `Đáp án phiếu trả lời (${assignment.questions.length} câu)`
+                : "Thêm phiếu trả lời tự chấm"}
+            </summary>
+            <div className="mt-4">
+              <ActionForm
+                action={saveAnswerKey}
+                buttonLabel="Lưu đáp án"
+                confirmMessage={
+                  assignment.submissions.some((item) => item.answers)
+                    ? "Web sẽ chấm lại tất cả phiếu đã nộp theo đáp án mới. Điểm và nhận xét bạn đã sửa tay ở các bài đó sẽ bị thay. Tiếp tục?"
+                    : undefined
+                }
+              >
+                <input
+                  type="hidden"
+                  name="assignmentId"
+                  value={assignment.id}
+                />
+                <AnswerKeyField label="Đáp án" defaultValue={keyText} />
+              </ActionForm>
+            </div>
+          </details>
+        )}
+        {useAi && (
+          <details className="rounded-2xl border border-accent-dark/20 px-4 py-3">
+            <summary className="cursor-pointer font-medium text-accent-dark">
+              {assignment.assignment_ai_keys
+                ? "Đáp án cho AI chấm (đã có)"
+                : "Thêm đáp án cho AI chấm"}
+            </summary>
+            <div className="mt-4">
+              <ActionForm action={saveAiKey} buttonLabel="Lưu đáp án">
+                <input
+                  type="hidden"
+                  name="assignmentId"
+                  value={assignment.id}
+                />
+                <AiKeyField
+                  defaultValue={assignment.assignment_ai_keys?.content}
+                />
+              </ActionForm>
+            </div>
+          </details>
+        )}
+        {assignment.questions.length > 0 && (
+          <details className="rounded-2xl border border-accent-dark/20 px-4 py-3">
+            <summary className="cursor-pointer font-medium text-accent-dark">
+              Lời giải chi tiết
+              {guide?.ready
+                ? " (học sinh nộp xong xem được)"
+                : solution && (
+                    <span className="text-red-600"> (chờ bạn duyệt)</span>
+                  )}
+            </summary>
+            <div className="mt-4 flex flex-col gap-4">
+              {solution && assignment.sheet && (
+                <details>
+                  <summary className="cursor-pointer text-sm font-medium text-accent-dark">
+                    Xem như học sinh
+                  </summary>
+                  <div className="mt-3 flex flex-col gap-6">
+                    <WorksheetReview
+                      exercises={sheetExercises(
+                        assignment.sheet,
+                        assignment.skill,
+                      )}
+                      scripts={splitScripts(guide?.script ?? "")}
+                      answers={assignment.questions.map(
+                        (_, index) => savedKey?.answers[index]?.[0] ?? "",
+                      )}
+                      results={null}
+                      answerKey={savedKey?.answers}
+                      solution={solution}
+                    />
+                  </div>
+                </details>
+              )}
+              <GuideField
+                key={assignment.questions.length}
+                assignmentId={assignment.id}
+                questions={assignment.questions}
+                answers={savedKey?.answers ?? []}
+                sheet={assignment.sheet}
+                skill={assignment.skill}
+                canUseAi={aiGradingEnabled()}
+                initial={guide}
+              />
+            </div>
+          </details>
+        )}
+        <ReviewDueForm
+          kind="homework"
+          id={assignment.id}
+          dueAt={assignment.review_due_at}
+        />
+      </div>
+
+      <h2 className="mb-3 mt-8 font-medium">
+        Đã nộp {assignment.submissions.length}/{members?.length ?? 0}
+      </h2>
+      {useAi && assignment.submissions.length > 1 && (
+        <div className="mb-3 empty:hidden">
+          <AiGradeButton
+            submissionIds={waiting.map((item) => item.id)}
+            label={`AI chấm thử ${waiting.length} bài`}
+          />
+        </div>
+      )}
+      {error && (
+        <p className="text-sm text-red-600">
+          Không tải được danh sách học sinh, vui lòng tải lại trang.
+        </p>
+      )}
+      {members?.length === 0 && (
+        <p className="text-sm text-foreground/70">
+          Lớp này chưa có học sinh nào.
+        </p>
+      )}
+      <ul className="flex flex-col gap-3">
+        {members?.map((member) => {
+          const submission = assignment.submissions.find(
+            (item) => item.student_id === member.student_id,
+          );
+          const ai = submission && aiGradeOf(submission);
+          const practice = practices?.find(
+            (item) => item.student_id === member.student_id,
+          );
+          const unfinished = isUnfinished(submission);
+          // Chưa chấm thì điền sẵn điểm AI để giáo viên sửa rồi lưu
+          const draft = submission?.graded_at ? null : ai?.result;
+          return (
+            <li
+              key={member.student_id}
+              className="flex flex-col gap-3 rounded-2xl border border-accent-dark/20 px-4 py-3"
+            >
+              <div>
+                <p className="break-words font-medium">
+                  {member.profiles?.full_name ?? member.profiles?.email}
+                </p>
+                <p className="text-sm text-foreground/70">
+                  {submissionStatus(assignment.due_at, submission)}
+                  {submission &&
+                    `, lúc ${formatDateTime(submission.submitted_at)}`}
+                </p>
+                {(practice || unfinished) && (
+                  <p
+                    className={`text-sm ${unfinished ? "text-red-600" : "text-accent-dark"}`}
+                  >
+                    {practice
+                      ? `Điền lại script đúng ${practice.results.filter(Boolean).length}/${practice.results.length} chỗ, ${
+                          unfinished
+                            ? "chưa xem hết lời giải"
+                            : "đã xem hết lời giải"
+                        }`
+                      : "Chưa điền lại script"}
+                  </p>
+                )}
+              </div>
+              {submission && (
+                <>
+                  {submission.content && (
+                    <p className="whitespace-pre-wrap break-words rounded-xl bg-background px-4 py-3">
+                      {submission.content}
+                    </p>
+                  )}
+                  <FileLinks files={submission.files} links={links} />
+                  {submission.answers && (
+                    <details>
+                      <summary className="cursor-pointer text-sm font-medium text-accent-dark">
+                        Xem bài làm
+                      </summary>
+                      <div className="mt-3">
+                        {assignment.sheet ? (
+                          <WorksheetReview
+                            exercises={sheetExercises(
+                              assignment.sheet,
+                              assignment.skill,
+                            )}
+                            answers={submission.answers}
+                            results={submission.results}
+                            answerKey={savedKey?.answers}
+                          />
+                        ) : (
+                          <AnswerReview
+                            questions={assignment.questions}
+                            answers={submission.answers}
+                            results={submission.results}
+                            answerKey={savedKey?.answers}
+                          />
+                        )}
+                      </div>
+                    </details>
+                  )}
+                  {ai && <AiGradeResult grade={ai.result} />}
+                  {useAi &&
+                    (submission.files.length > 0 || submission.content) && (
+                      <AiGradeButton
+                        submissionIds={[submission.id]}
+                        label={ai ? "AI chấm lại" : "AI chấm thử"}
+                      />
+                    )}
+                  <ActionForm
+                    action={gradeSubmission}
+                    buttonLabel={submission.graded_at ? "Sửa điểm" : "Lưu điểm"}
+                  >
+                    <input
+                      type="hidden"
+                      name="submissionId"
+                      value={submission.id}
+                    />
+                    <GradeFields
+                      key={submission.graded_at ?? ai?.created_at ?? "new"}
+                      savedScore={draft?.score ?? submission.score}
+                      savedFeedback={draft?.feedback ?? submission.feedback}
+                    />
+                  </ActionForm>
+                </>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+
+      <Link
+        href={`/teacher/homework?class=${assignment.class_id}&stage=${assignment.stage}`}
+        className="mt-6 inline-block text-sm font-medium text-accent-dark"
+      >
+        Về danh sách bài tập
+      </Link>
+    </PageShell>
+  );
+}
