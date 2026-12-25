@@ -2992,6 +2992,34 @@ begin
 end;
 $$;
 
+-- Đặt cùng một hạn nộp cho mọi bài trong một Unit hoặc một chuyên đề
+create or replace function public.set_unit_due(
+  p_class_id uuid,
+  p_unit smallint,
+  p_topic_id uuid,
+  p_due_at timestamptz
+)
+returns integer
+language plpgsql
+security definer set search_path = ''
+as $$
+declare
+  owner record;
+  changed integer;
+begin
+  select * into owner from private.units_owner(p_class_id);
+  if (p_unit is null) = (p_topic_id is null) then
+    raise exception 'INVALID_PLACE';
+  end if;
+  update public.unit_exercises
+  set due_at = p_due_at
+  where teacher_id = owner.teacher_id and grade = owner.grade
+    and (unit = p_unit or topic_id = p_topic_id);
+  get diagnostics changed = row_count;
+  return changed;
+end;
+$$;
+
 create or replace function public.delete_unit_exercise(p_exercise_id uuid)
 returns void
 language plpgsql
@@ -3380,6 +3408,7 @@ revoke execute on function
   public.delete_unit_topic(uuid),
   public.save_unit_exercise(uuid, uuid, smallint, uuid, text, text, text, jsonb, jsonb, timestamptz),
   public.delete_unit_exercise(uuid),
+  public.set_unit_due(uuid, smallint, uuid, timestamptz),
   public.start_unit_exercise(uuid),
   public.submit_unit_exercise(uuid, jsonb),
   public.my_unit_mistakes(uuid),
@@ -3396,6 +3425,7 @@ grant execute on function
   public.delete_unit_topic(uuid),
   public.save_unit_exercise(uuid, uuid, smallint, uuid, text, text, text, jsonb, jsonb, timestamptz),
   public.delete_unit_exercise(uuid),
+  public.set_unit_due(uuid, smallint, uuid, timestamptz),
   public.start_unit_exercise(uuid),
   public.submit_unit_exercise(uuid, jsonb),
   public.my_unit_mistakes(uuid),

@@ -24,6 +24,7 @@ export default function UnitBrowser({
   exercises,
   describe,
   addLinks = false,
+  dueTool,
   topicTools,
   addTopic,
   summary,
@@ -35,6 +36,7 @@ export default function UnitBrowser({
   exercises: UnitExerciseRow[];
   describe: (exercise: UnitExerciseRow) => string;
   addLinks?: boolean;
+  dueTool?: (place: { unit?: string; topic?: string }) => ReactNode;
   topicTools?: (topic: UnitTopic, isEmpty: boolean) => ReactNode;
   addTopic?: ReactNode;
   summary?: ReactNode;
@@ -137,6 +139,7 @@ export default function UnitBrowser({
           )}
         />
       )}
+      {inPlace.length > 0 && dueTool?.(place)}
       {!unit && shown.length === 0 && (
         <p className="text-sm text-foreground/70">Chuyên đề này chưa có bài.</p>
       )}

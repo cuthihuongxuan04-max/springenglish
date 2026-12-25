@@ -5,7 +5,7 @@ import PageShell from "@/components/page-shell";
 import UnitBrowser from "@/components/unit-browser";
 import { requireTeacherClass } from "@/lib/auth";
 import { loadUnitBank } from "@/lib/unit-bank";
-import { createUnitTopic, deleteUnitTopic } from "./actions";
+import { createUnitTopic, deleteUnitTopic, setUnitDue } from "./actions";
 
 export default async function TeacherUnitsPage({
   searchParams,
@@ -45,6 +45,29 @@ export default async function TeacherUnitsPage({
             }/${students.size} học sinh đã làm. Bấm để xem`
           }
           addLinks
+          dueTool={({ unit, topic }) => (
+            <div className="rounded-2xl bg-background p-4">
+              <ActionForm
+                key={unit ?? topic}
+                action={setUnitDue}
+                buttonLabel="Đặt hạn cho tất cả"
+              >
+                <input type="hidden" name="classId" value={classRow.id} />
+                <input type="hidden" name="unit" value={unit ?? ""} />
+                <input type="hidden" name="topicId" value={topic ?? ""} />
+                <Field
+                  label={`Hạn nộp chung cho mọi bài trong ${unit ? `Unit ${unit}` : "chuyên đề này"}`}
+                >
+                  <input
+                    type="datetime-local"
+                    name="due"
+                    required
+                    className={inputClass}
+                  />
+                </Field>
+              </ActionForm>
+            </div>
+          )}
           topicTools={(topic, isEmpty) =>
             isEmpty && (
               <div className="mt-4">

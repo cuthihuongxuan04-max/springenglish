@@ -60,6 +60,26 @@ export async function saveUnitExercise(input: {
   return { success: "Đã lưu bài." };
 }
 
+export async function setUnitDue(formData: FormData): Promise<FormState> {
+  const { supabase } = await requireArea("teacher");
+  const dueAt = fromInputTime(String(formData.get("due") ?? ""));
+  if (Number.isNaN(dueAt.getTime())) {
+    return { error: "Bạn chưa chọn hạn nộp." };
+  }
+  if (dueAt.getTime() < Date.now()) {
+    return { error: "Hạn nộp phải sau thời điểm hiện tại." };
+  }
+  const { data, error } = await supabase.rpc("set_unit_due", {
+    p_class_id: String(formData.get("classId") ?? ""),
+    p_unit: parseUnit(formData.get("unit")) ?? null,
+    p_topic_id: String(formData.get("topicId") ?? "") || null,
+    p_due_at: dueAt.toISOString(),
+  });
+  if (error) return { error: "Chưa đặt được hạn nộp, vui lòng thử lại." };
+  revalidatePath("/teacher/units");
+  return { success: `Đã đặt hạn nộp cho ${data} bài.` };
+}
+
 export async function deleteUnitExercise(id: string): Promise<FormState> {
   const { supabase } = await requireArea("teacher");
   const { error } = await supabase.rpc("delete_unit_exercise", {
