@@ -6,7 +6,7 @@ import AiGradeResult from "@/components/ai-grade-result";
 import AiKeyField from "@/components/ai-key-field";
 import AnswerKeyField from "@/components/answer-key-field";
 import { AnswerReview } from "@/components/answer-sheet";
-import DeleteAssignmentButton from "@/components/delete-assignment-button";
+import EditAssignment from "@/components/edit-assignment";
 import FileLinks from "@/components/file-links";
 import GradeFields from "@/components/grade-fields";
 import GuideField from "@/components/guide-field";
@@ -14,6 +14,7 @@ import PageShell from "@/components/page-shell";
 import ReviewDueForm from "@/components/review-due-form";
 import WorksheetField from "@/components/worksheet-field";
 import WorksheetReview from "@/components/worksheet-review";
+import WorkTools from "@/components/work-tools";
 import { formatAnswerKey, type Question } from "@/lib/answer-key";
 import { requireArea } from "@/lib/auth";
 import {
@@ -72,8 +73,9 @@ type Member = {
 
 export default async function TeacherAssignmentPage({
   params,
+  searchParams,
 }: PageProps<"/teacher/homework/[id]">) {
-  const { id } = await params;
+  const [{ id }, { edit }] = await Promise.all([params, searchParams]);
   const { supabase, role } = await requireArea("teacher");
 
   const { data: assignment } = await supabase
@@ -159,6 +161,7 @@ export default async function TeacherAssignmentPage({
     <PageShell
       role={role}
       title={assignment.title}
+      back={`/teacher/homework?class=${assignment.class_id}&stage=${assignment.stage}`}
       subtitle={`${assignment.classes.name}, ${stageLabels[assignment.stage]}, ${skillLabels[assignment.skill]}`}
       dueAt={assignment.due_at}
     >
@@ -169,13 +172,20 @@ export default async function TeacherAssignmentPage({
           </p>
         )}
         <FileLinks files={assignment.files} links={links} />
-        {assignment.submissions.length === 0 && (
-          <DeleteAssignmentButton
-            assignmentId={assignment.id}
-            classId={assignment.class_id}
-            files={assignment.files}
-          />
-        )}
+        <WorkTools
+          kind="homework"
+          id={assignment.id}
+          title={assignment.title}
+          done={assignment.submissions.length}
+          listHref={`/teacher/homework?class=${assignment.class_id}&stage=${assignment.stage}`}
+        />
+        <EditAssignment
+          assignment={assignment}
+          open={edit === "1"}
+          skillLocked={
+            assignment.sheet !== null && assignment.submissions.length > 0
+          }
+        />
         {(assignment.sheet || assignment.submissions.length === 0) && (
           <details className="rounded-2xl border border-accent-dark/20 px-4 py-3">
             <summary className="cursor-pointer font-medium text-accent-dark">

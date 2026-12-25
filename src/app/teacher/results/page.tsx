@@ -60,7 +60,11 @@ export default async function TeacherResultsPage({
       : [];
 
   return (
-    <PageShell role={role} title={classRow.name}>
+    <PageShell
+      role={role}
+      title={classRow.name}
+      back={`/teacher/classes/${classRow.id}`}
+    >
       <ClassNav
         classId={classRow.id}
         grade={classRow.grade}

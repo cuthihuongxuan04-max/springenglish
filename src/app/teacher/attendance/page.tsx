@@ -42,7 +42,12 @@ export default async function AttendancePage({
 
   if (!selected) {
     return (
-      <PageShell role={role} title="Điểm danh" subtitle={displayName}>
+      <PageShell
+        role={role}
+        title="Điểm danh"
+        subtitle={displayName}
+        back="/teacher"
+      >
         <p className="text-sm text-foreground/70">
           {classesError
             ? "Không tải được danh sách lớp, vui lòng tải lại trang."
@@ -76,13 +81,18 @@ export default async function AttendancePage({
   function statusOf(studentId: string) {
     if (!session) return "present";
     const record = session.attendance.find(
-      (item) => item.student_id === studentId
+      (item) => item.student_id === studentId,
     );
     return record ? (record.present ? "present" : "absent") : "none";
   }
 
   return (
-    <PageShell role={role} title="Điểm danh" subtitle={displayName}>
+    <PageShell
+      role={role}
+      title="Điểm danh"
+      subtitle={displayName}
+      back="/teacher"
+    >
       <ClassTabs
         classes={classes!}
         selectedId={selected.id}

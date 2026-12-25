@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import PageShell from "@/components/page-shell";
 import UnitPractice from "@/components/unit-practice";
 import { requireStudentClass } from "@/lib/auth";
-import { kinds, type Kind, type UnitQuestion } from "@/lib/units";
+import { kinds, type Kind, type UnitQuestion, unitListPath } from "@/lib/units";
 
 type ExerciseDetail = {
   id: string;
@@ -38,7 +38,12 @@ export default async function StudentUnitExercisePage({
   if (!exercise) {
     notFound();
   }
-  const { label, part } = kinds[exercise.kind];
+  const { label } = kinds[exercise.kind];
+  const listPath = unitListPath(
+    studentClass.id,
+    { unit: exercise.unit, topicId: exercise.topic_id, kind: exercise.kind },
+    "/student/units",
+  );
 
   return (
     <PageShell
@@ -48,19 +53,12 @@ export default async function StudentUnitExercisePage({
         exercise.unit ? `Unit ${exercise.unit}` : exercise.unit_topics?.name
       }
       dueAt={exercise.due_at}
+      back={listPath}
       studentClass={studentClass}
     >
       <UnitPractice exercise={exercise} />
       <Link
-        href={{
-          pathname: "/student/units",
-          query: {
-            class: studentClass.id,
-            ...(exercise.unit
-              ? { unit: exercise.unit, part }
-              : { topic: exercise.topic_id }),
-          },
-        }}
+        href={listPath}
         className="mt-6 inline-block text-sm font-medium text-accent-dark"
       >
         Về danh sách bài

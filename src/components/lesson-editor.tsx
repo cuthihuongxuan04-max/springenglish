@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
-import { deleteLesson, saveLesson } from "@/app/teacher/lessons/actions";
+import { saveLesson } from "@/app/teacher/lessons/actions";
 import AutoSplit from "@/components/auto-split";
 import Field, { inputClass } from "@/components/field";
 import LessonVideo from "@/components/lesson-video";
@@ -260,19 +260,6 @@ export default function LessonEditor({
               : "Có lỗi xảy ra, vui lòng thử lại.",
         });
       }
-    });
-  }
-
-  function remove() {
-    if (!window.confirm("Xóa bài này? Không khôi phục lại được.")) return;
-    startTransition(async () => {
-      const result = await deleteLesson(lesson!.id);
-      if (result.error) {
-        setMessage({ error: result.error });
-        return;
-      }
-      if (storedPath) await removeVideo(storedPath);
-      router.push(`/teacher/lessons?class=${classId}`);
     });
   }
 
@@ -564,16 +551,6 @@ export default function LessonEditor({
               ? "Lưu thay đổi"
               : "Giao bài"}
         </button>
-        {lesson && !hasRecordings && (
-          <button
-            type="button"
-            disabled={pending}
-            onClick={remove}
-            className="text-sm font-medium text-red-600 disabled:opacity-60"
-          >
-            Xóa bài
-          </button>
-        )}
       </div>
       <p aria-live="polite" className="text-sm empty:hidden">
         {message.error && <span className="text-red-600">{message.error}</span>}

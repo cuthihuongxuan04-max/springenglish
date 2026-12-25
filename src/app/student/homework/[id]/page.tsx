@@ -238,6 +238,7 @@ export default async function StudentAssignmentPage({
     <PageShell
       role="student"
       title={assignment.title}
+      back={`/student/homework?class=${assignment.class_id}&stage=${assignment.stage}`}
       subtitle={`${assignment.classes.name}, ${stageLabels[assignment.stage]}, ${skillLabels[assignment.skill]}`}
       dueAt={assignment.due_at}
       studentClass={studentClass}

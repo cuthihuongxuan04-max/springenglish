@@ -3,6 +3,7 @@ import ClassNav from "@/components/class-nav";
 import Field, { inputClass } from "@/components/field";
 import PageShell from "@/components/page-shell";
 import UnitBrowser from "@/components/unit-browser";
+import WorkTools from "@/components/work-tools";
 import { requireTeacherClass } from "@/lib/auth";
 import { loadUnitBank } from "@/lib/unit-bank";
 import { createUnitTopic, deleteUnitTopic, setUnitDue } from "./actions";
@@ -26,7 +27,15 @@ export default async function TeacherUnitsPage({
   const students = new Set(members?.map((item) => item.student_id));
 
   return (
-    <PageShell role={role} title={classRow.name}>
+    <PageShell
+      role={role}
+      title={classRow.name}
+      back={
+        params.unit || params.topic
+          ? `/teacher/units?class=${classRow.id}`
+          : `/teacher/classes/${classRow.id}`
+      }
+    >
       <ClassNav
         classId={classRow.id}
         grade={classRow.grade}
@@ -67,6 +76,15 @@ export default async function TeacherUnitsPage({
                 </Field>
               </ActionForm>
             </div>
+          )}
+          itemTools={(item) => (
+            <WorkTools
+              kind="unit"
+              id={item.id}
+              title={item.title}
+              done={item.unit_results.length}
+              editHref={`/teacher/units/${item.id}?class=${classRow.id}#sua`}
+            />
           )}
           topicTools={(topic, isEmpty) =>
             isEmpty && (

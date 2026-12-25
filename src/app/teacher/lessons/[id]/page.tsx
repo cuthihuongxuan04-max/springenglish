@@ -7,6 +7,7 @@ import Field, { inputClass } from "@/components/field";
 import IpaTextarea from "@/components/ipa-textarea";
 import LessonEditor from "@/components/lesson-editor";
 import PageShell from "@/components/page-shell";
+import WorkTools from "@/components/work-tools";
 import QuestionCard from "@/components/question-card";
 import QuestionEditor from "@/components/question-editor";
 import ReviewDueForm from "@/components/review-due-form";
@@ -152,7 +153,7 @@ export default async function TeacherLessonPage({
   searchParams,
 }: PageProps<"/teacher/lessons/[id]">) {
   const { id } = await params;
-  const { student: openStudent, email } = await searchParams;
+  const { student: openStudent, email, edit } = await searchParams;
   const { supabase, role } = await requireArea("teacher");
   const { data: lesson } = await supabase
     .from("lessons")
@@ -193,6 +194,7 @@ export default async function TeacherLessonPage({
     <PageShell
       role={role}
       title={lesson.title}
+      back={`/teacher/lessons?class=${lesson.class_id}&type=${lessonType(lesson)}`}
       subtitle={lesson.classes.name}
       dueAt={lesson.due_at}
     >
@@ -208,6 +210,53 @@ export default async function TeacherLessonPage({
           dueAt={lesson.review_due_at}
         />
       </div>
+      <div className="mb-6">
+        <WorkTools
+          kind="lesson"
+          id={lesson.id}
+          title={lesson.title}
+          done={spoken.size}
+          listHref={`/teacher/lessons?class=${lesson.class_id}&type=${lessonType(lesson)}`}
+        />
+      </div>
+      <details
+        open={edit === "1"}
+        className="mb-6 rounded-2xl border border-accent-dark/20 px-4 py-3"
+      >
+        <summary className="cursor-pointer font-medium text-accent-dark">
+          {isQuestionLesson(lesson)
+            ? "Xem câu hỏi và sửa bài"
+            : "Xem video và sửa bài"}
+        </summary>
+        <div className="mt-4">
+          {isQuestionLesson(lesson) ? (
+            <QuestionEditor
+              classId={lesson.class_id}
+              lesson={{
+                id: lesson.id,
+                title: lesson.title,
+                dueAt: lesson.due_at,
+                questions: lesson.sentences,
+              }}
+              pictureUrls={Object.fromEntries(pictures)}
+              hasRecordings={hasRecordings}
+            />
+          ) : (
+            <LessonEditor
+              classId={lesson.class_id}
+              lesson={{
+                id: lesson.id,
+                title: lesson.title,
+                dueAt: lesson.due_at,
+                videoId: lesson.video_id,
+                videoPath: lesson.video_path,
+                sentences: lesson.sentences,
+              }}
+              hasRecordings={hasRecordings}
+            />
+          )}
+        </div>
+      </details>
       <h2 className="mb-1 font-medium">
         Bài nói của học sinh ({spoken.size}/{members?.length ?? 0} em đã nói)
       </h2>
@@ -332,42 +381,6 @@ export default async function TeacherLessonPage({
           );
         })}
       </ul>
-
-      <details className="mt-6 rounded-2xl border border-accent-dark/20 px-4 py-3">
-        <summary className="cursor-pointer font-medium text-accent-dark">
-          {isQuestionLesson(lesson)
-            ? "Xem câu hỏi và sửa bài"
-            : "Xem video và sửa bài"}
-        </summary>
-        <div className="mt-4">
-          {isQuestionLesson(lesson) ? (
-            <QuestionEditor
-              classId={lesson.class_id}
-              lesson={{
-                id: lesson.id,
-                title: lesson.title,
-                dueAt: lesson.due_at,
-                questions: lesson.sentences,
-              }}
-              pictureUrls={Object.fromEntries(pictures)}
-              hasRecordings={hasRecordings}
-            />
-          ) : (
-            <LessonEditor
-              classId={lesson.class_id}
-              lesson={{
-                id: lesson.id,
-                title: lesson.title,
-                dueAt: lesson.due_at,
-                videoId: lesson.video_id,
-                videoPath: lesson.video_path,
-                sentences: lesson.sentences,
-              }}
-              hasRecordings={hasRecordings}
-            />
-          )}
-        </div>
-      </details>
 
       <Link
         href={`/teacher/lessons?class=${lesson.class_id}&type=${lessonType(lesson)}`}

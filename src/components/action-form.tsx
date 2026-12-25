@@ -68,7 +68,15 @@ export default function ActionForm({
         if (result.error) {
           await removeFiles(uploaded);
         } else {
-          if (uploaded.length > 0) await removeFiles(replaces);
+          if (uploaded.length > 0) {
+            await removeFiles(replaces);
+            // Bấm lưu lần nữa thì không tải lại file vừa gửi
+            for (const input of form.querySelectorAll<HTMLInputElement>(
+              "input[type=file]",
+            )) {
+              input.value = "";
+            }
+          }
           if (resetOnSuccess) form.reset();
         }
       } catch (error) {

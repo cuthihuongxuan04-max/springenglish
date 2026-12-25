@@ -18,6 +18,7 @@ import {
   missingTranslations,
   parseExercise,
   type Kind,
+  unitListPath,
 } from "@/lib/units";
 
 const choiceSample = (question: string, options: string) => ({
@@ -93,7 +94,7 @@ export default function UnitEditor({
   dueAt: string | null;
 }) {
   const router = useRouter();
-  const { format, part } = kinds[kind];
+  const { format } = kinds[kind];
   const [title, setTitle] = useState(savedTitle);
   const [text, setText] = useState(savedText);
   const [key, setKey] = useState(savedKey);
@@ -109,10 +110,7 @@ export default function UnitEditor({
   const isVocabChoice = kind === "vocab_mcq" || kind === "synonym";
   const unexplained = missingMeanings(kind, parsed.questions, parsed.key);
   const untranslated = missingTranslations(kind, parsed.questions, parsed.key);
-  const listPath = `/teacher/units?${new URLSearchParams({
-    class: classId,
-    ...(unit ? { unit: String(unit), part } : { topic: topicId! }),
-  })}`;
+  const listPath = unitListPath(classId, { unit, topicId, kind });
 
   function paste(event: ClipboardEvent<HTMLTextAreaElement>) {
     if (format !== "choice") return;

@@ -20,6 +20,7 @@ export default async function StudentMistakesPage({
     <PageShell
       role="student"
       title="Ôn lại câu sai"
+      back={`/student/units?class=${studentClass.id}`}
       subtitle={studentClass.name}
       studentClass={studentClass}
     >

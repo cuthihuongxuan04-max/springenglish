@@ -1,6 +1,6 @@
+import { VIDEOS_BUCKET } from "@/lib/speaking";
 import { createClient } from "@/lib/supabase/client";
 
-const VIDEOS_BUCKET = "videos";
 // Mức tối đa mỗi file của Supabase miễn phí. Video nặng hơn được nén trên máy trước.
 const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 200 * 1024 * 1024;
@@ -32,12 +32,12 @@ function canPlay(url: string) {
 export async function checkVideo(file: File, url: string) {
   if (file.size > MAX_VIDEO_BYTES) {
     throw new VideoError(
-      `Video nặng ${Math.ceil(file.size / 1024 / 1024)} MB, tối đa là 200 MB. Hãy cắt ngắn hoặc xuất lại ở 480p.`
+      `Video nặng ${Math.ceil(file.size / 1024 / 1024)} MB, tối đa là 200 MB. Hãy cắt ngắn hoặc xuất lại ở 480p.`,
     );
   }
   if (!(await canPlay(url))) {
     throw new VideoError(
-      "Trình duyệt không phát được video này. Hãy xuất lại dạng MP4 (H.264)."
+      "Trình duyệt không phát được video này. Hãy xuất lại dạng MP4 (H.264).",
     );
   }
 }
@@ -57,7 +57,9 @@ export async function uploadVideo(file: File, classId: string) {
       cacheControl: String(WEEK_SECONDS),
     });
   if (error) {
-    throw new VideoError("Không tải được video lên. Kiểm tra mạng rồi thử lại.");
+    throw new VideoError(
+      "Không tải được video lên. Kiểm tra mạng rồi thử lại.",
+    );
   }
   return path;
 }
@@ -88,7 +90,7 @@ export async function videoUrl(path: string): Promise<string> {
       JSON.stringify({
         url: data.signedUrl,
         expiresAt: Date.now() + WEEK_SECONDS * 1000,
-      })
+      }),
     );
   } catch {
     // Không lưu được cũng không sao

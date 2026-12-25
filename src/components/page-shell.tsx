@@ -13,6 +13,7 @@ export default function PageShell({
   title,
   subtitle,
   dueAt,
+  back,
   studentClass,
   aside,
   children,
@@ -21,6 +22,8 @@ export default function PageShell({
   title: string;
   subtitle?: string;
   dueAt?: string;
+  // Trang ngay trước trang này, có thì hiện mũi tên quay lại
+  back?: string;
   // Lớp học sinh đang xem. Chưa vào lớp thì học sinh chưa có menu.
   studentClass?: { id: string; grade: number | null };
   // Khung phụ bên phải, màn hình hẹp thì nằm dưới
@@ -61,16 +64,39 @@ export default function PageShell({
           {(areaOf(role) === "teacher" || studentClass) && (
             <SectionNav role={role} studentClass={studentClass} />
           )}
-          <div className="mb-6">
-            <h1 className="break-words text-xl font-semibold text-accent-dark">
-              {title}
-            </h1>
-            {subtitle && (
-              <p className="break-words text-sm text-foreground/70">
-                {subtitle}
-              </p>
+          <div className="mb-6 flex items-start gap-3">
+            {back && (
+              <Link
+                href={back}
+                aria-label="Quay lại"
+                title="Quay lại"
+                className="-mt-1 flex size-10 shrink-0 items-center justify-center rounded-full bg-background text-accent-dark hover:bg-accent/40"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  className="size-5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M19 12H5M11 6l-6 6 6 6" />
+                </svg>
+              </Link>
             )}
-            {dueAt && <DueDate dueAt={dueAt} />}
+            <div className="min-w-0">
+              <h1 className="break-words text-xl font-semibold text-accent-dark">
+                {title}
+              </h1>
+              {subtitle && (
+                <p className="break-words text-sm text-foreground/70">
+                  {subtitle}
+                </p>
+              )}
+              {dueAt && <DueDate dueAt={dueAt} />}
+            </div>
           </div>
           {children}
         </div>

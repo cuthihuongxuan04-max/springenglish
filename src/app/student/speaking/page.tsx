@@ -2,7 +2,7 @@ import Link from "next/link";
 import ChoiceButtons from "@/components/choice-buttons";
 import DueDate from "@/components/due-date";
 import PageShell from "@/components/page-shell";
-import { requireStudentClass } from "@/lib/auth";
+import { requireStudentClass, studentClassPath } from "@/lib/auth";
 import {
   commentStatus,
   countLessonTypes,
@@ -56,6 +56,11 @@ export default async function StudentSpeakingPage({
     <PageShell
       role="student"
       title="Luyện nói"
+      back={
+        type
+          ? `/student/speaking?class=${studentClass.id}`
+          : studentClassPath(studentClass)
+      }
       subtitle={studentClass.name}
       studentClass={studentClass}
     >

@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { deleteLesson, saveLesson } from "@/app/teacher/lessons/actions";
+import { saveLesson } from "@/app/teacher/lessons/actions";
 import Field, { inputClass } from "@/components/field";
 import QuestionCard from "@/components/question-card";
 import { toInputTime } from "@/lib/dates";
@@ -18,10 +18,12 @@ type Row = Question & { key: string; file?: File; previewUrl?: string };
 
 const partNames = Object.keys(questionParts) as QuestionPart[];
 const placeholders: Record<QuestionPart, string> = {
-  ielts1: "Do you work or are you a student?\nWhat do you like about your hometown?",
+  ielts1:
+    "Do you work or are you a student?\nWhat do you like about your hometown?",
   ielts2:
     "Describe a trip you enjoyed.\nYou should say:\nwhere you went\nwho you went with\nand explain why you enjoyed it.",
-  ielts3: "Why do people like travelling?\nHow has tourism changed in your country?",
+  ielts3:
+    "Why do people like travelling?\nHow has tourism changed in your country?",
   picture: "Describe what you can see in the picture.",
 };
 
@@ -50,21 +52,25 @@ export default function QuestionEditor({
     (lesson?.questions ?? []).map((item, index) => ({
       ...item,
       key: `${index}`,
-    }))
+    })),
   );
   const [part, setPart] = useState<QuestionPart>("ielts1");
   const [text, setText] = useState("");
   const [picture, setPicture] = useState<File>();
   const [message, setMessage] = useState<{ error?: string; success?: string }>(
-    {}
+    {},
   );
   const [pending, startTransition] = useTransition();
   const manyLines = part === "ielts1" || part === "ielts3";
 
   function addQuestions() {
-    const content = text.trim() || (part === "picture" ? placeholders[part] : "");
+    const content =
+      text.trim() || (part === "picture" ? placeholders[part] : "");
     const texts = manyLines
-      ? content.split("\n").map((line) => line.trim()).filter(Boolean)
+      ? content
+          .split("\n")
+          .map((line) => line.trim())
+          .filter(Boolean)
       : [content].filter(Boolean);
     if (texts.length === 0) {
       setMessage({ error: "Bạn chưa nhập câu hỏi." });
@@ -144,7 +150,7 @@ export default function QuestionEditor({
           lesson.questions
             .flatMap((item) => item.image ?? [])
             .filter((path) => !kept.has(path))
-            .map(asStored)
+            .map(asStored),
         );
         setRows(ready);
         setMessage({ success: "Đã lưu bài." });
@@ -157,21 +163,6 @@ export default function QuestionEditor({
               : "Có lỗi xảy ra, vui lòng thử lại.",
         });
       }
-    });
-  }
-
-  function remove() {
-    if (!window.confirm("Xóa bài này? Không khôi phục lại được.")) return;
-    startTransition(async () => {
-      const result = await deleteLesson(lesson!.id);
-      if (result.error) {
-        setMessage({ error: result.error });
-        return;
-      }
-      await removeFiles(
-        lesson!.questions.flatMap((item) => item.image ?? []).map(asStored)
-      );
-      router.push(`/teacher/lessons?class=${classId}`);
     });
   }
 
@@ -276,8 +267,8 @@ export default function QuestionEditor({
                       rows.map((item) =>
                         item.key === row.key
                           ? { ...item, text: event.target.value }
-                          : item
-                      )
+                          : item,
+                      ),
                     )
                   }
                   className={inputClass}
@@ -314,16 +305,6 @@ export default function QuestionEditor({
         >
           {pending ? "Đang xử lý..." : lesson ? "Lưu thay đổi" : "Giao bài"}
         </button>
-        {lesson && !hasRecordings && (
-          <button
-            type="button"
-            disabled={pending}
-            onClick={remove}
-            className="text-sm font-medium text-red-600 disabled:opacity-60"
-          >
-            Xóa bài
-          </button>
-        )}
       </div>
       <p aria-live="polite" className="text-sm empty:hidden">
         {message.error && <span className="text-red-600">{message.error}</span>}

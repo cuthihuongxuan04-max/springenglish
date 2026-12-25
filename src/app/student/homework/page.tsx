@@ -2,7 +2,7 @@ import Link from "next/link";
 import DueDate from "@/components/due-date";
 import ChoiceButtons from "@/components/choice-buttons";
 import PageShell from "@/components/page-shell";
-import { requireStudentClass } from "@/lib/auth";
+import { requireStudentClass, studentClassPath } from "@/lib/auth";
 import {
   countStages,
   parseStage,
@@ -47,6 +47,11 @@ export default async function StudentHomeworkPage({
     <PageShell
       role="student"
       title="Bài tập"
+      back={
+        stage
+          ? `/student/homework?class=${studentClass.id}`
+          : studentClassPath(studentClass)
+      }
       subtitle={studentClass.name}
       studentClass={studentClass}
     >

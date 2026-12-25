@@ -66,30 +66,32 @@ export default async function ClassPage({
       members?.map((member) => [
         member.student_id,
         studentProgress(data, member.student_id, member.profiles?.full_name),
-      ])
+      ]),
   );
   const overall = classStats([...progress.values()]);
 
   const isTeacher = role === "teacher";
-  const [{ data: assistantCode }, { data: assistants, error: assistantsError }] =
-    isTeacher
-      ? await Promise.all([
-          supabase
-            .from("class_assistant_codes")
-            .select("code")
-            .eq("class_id", id)
-            .maybeSingle(),
-          supabase
-            .from("class_assistants")
-            .select("assistant_id, profiles(full_name, email)")
-            .eq("class_id", id)
-            .order("joined_at")
-            .overrideTypes<Assistant[], { merge: false }>(),
-        ])
-      : [{ data: null }, { data: null, error: null }];
+  const [
+    { data: assistantCode },
+    { data: assistants, error: assistantsError },
+  ] = isTeacher
+    ? await Promise.all([
+        supabase
+          .from("class_assistant_codes")
+          .select("code")
+          .eq("class_id", id)
+          .maybeSingle(),
+        supabase
+          .from("class_assistants")
+          .select("assistant_id, profiles(full_name, email)")
+          .eq("class_id", id)
+          .order("joined_at")
+          .overrideTypes<Assistant[], { merge: false }>(),
+      ])
+    : [{ data: null }, { data: null, error: null }];
 
   return (
-    <PageShell role={role} title={classRow.name}>
+    <PageShell role={role} title={classRow.name} back="/teacher">
       <ClassNav
         classId={id}
         grade={classRow.grade}
@@ -181,8 +183,8 @@ export default async function ClassPage({
                       {
                         bank.exercises.filter((exercise) =>
                           exercise.unit_results.some(
-                            (item) => item.student_id === member.student_id
-                          )
+                            (item) => item.student_id === member.student_id,
+                          ),
                         ).length
                       }
                       /{bank.exercises.length} bài
@@ -200,7 +202,9 @@ export default async function ClassPage({
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-accent-dark/20 text-foreground/70">
-                    <th className="py-2 pr-2 text-left font-medium">Học sinh</th>
+                    <th className="py-2 pr-2 text-left font-medium">
+                      Học sinh
+                    </th>
                     <th className="px-2 py-2 text-right font-medium">
                       Hoàn thành BTVN
                     </th>
@@ -234,7 +238,7 @@ export default async function ClassPage({
                             Tham gia{" "}
                             {new Date(member.joined_at).toLocaleDateString(
                               "vi-VN",
-                              { timeZone: "Asia/Ho_Chi_Minh" }
+                              { timeZone: "Asia/Ho_Chi_Minh" },
                             )}
                           </span>
                         </td>
@@ -244,7 +248,8 @@ export default async function ClassPage({
                           </span>
                           {stats && stats.homeworkTotal > 0 && (
                             <span className="text-foreground/70">
-                              {stats.homeworkSubmitted}/{stats.homeworkTotal} bài
+                              {stats.homeworkSubmitted}/{stats.homeworkTotal}{" "}
+                              bài
                             </span>
                           )}
                         </td>

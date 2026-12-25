@@ -41,13 +41,10 @@ export default async function StudentProgressPage({
       role={role}
       title={member.profiles?.full_name ?? member.profiles?.email ?? ""}
       subtitle={member.classes?.name}
+      back={`/teacher/results?class=${classId}`}
     >
       <ResultsView
-        progress={studentProgress(
-          data,
-          studentId,
-          member.profiles?.full_name
-        )}
+        progress={studentProgress(data, studentId, member.profiles?.full_name)}
         homeworkPath="/teacher/homework"
         renderCommentEditor={(report) => (
           <details className="mt-3">

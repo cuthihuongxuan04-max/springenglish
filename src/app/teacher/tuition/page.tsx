@@ -5,12 +5,7 @@ import ClassTabs from "@/components/class-tabs";
 import Field, { inputClass } from "@/components/field";
 import PageShell from "@/components/page-shell";
 import { requireArea } from "@/lib/auth";
-import {
-  formatMonth,
-  isMonth,
-  shiftMonth,
-  todayInVietnam,
-} from "@/lib/dates";
+import { formatMonth, isMonth, shiftMonth, todayInVietnam } from "@/lib/dates";
 import { money } from "@/lib/parents";
 import {
   recordPayment,
@@ -47,7 +42,12 @@ export default async function TuitionPage({
 
   if (!selected) {
     return (
-      <PageShell role={role} title="Học phí" subtitle={displayName}>
+      <PageShell
+        role={role}
+        title="Học phí"
+        subtitle={displayName}
+        back="/teacher"
+      >
         <p className="text-sm text-foreground/70">
           {classesError
             ? "Không tải được danh sách lớp, vui lòng tải lại trang."
@@ -90,15 +90,14 @@ export default async function TuitionPage({
       .eq("class_id", selected.id)
       .eq("month", `${month}-01`),
   ]);
-  const failed =
-    members.error || sessions.error || fee.error || payments.error;
+  const failed = members.error || sessions.error || fee.error || payments.error;
 
   const price: number | undefined = fee.data?.price_per_session;
   const records = sessions.data?.flatMap((item) => item.attendance) ?? [];
   const rows = (members.data ?? []).map((member) => {
     const own = records.filter((r) => r.student_id === member.student_id);
     const payment = payments.data?.find(
-      (item) => item.student_id === member.student_id
+      (item) => item.student_id === member.student_id,
     );
     return {
       id: member.student_id,
@@ -114,7 +113,7 @@ export default async function TuitionPage({
   const totalPaid = rows.reduce((sum, row) => sum + row.paid, 0);
   const totalOwed = rows.reduce(
     (sum, row) => sum + Math.max(0, row.due - row.paid),
-    0
+    0,
   );
 
   const monthHref = (value: string) => ({
@@ -125,7 +124,12 @@ export default async function TuitionPage({
   const bySessions = selected.billing === "sessions";
 
   return (
-    <PageShell role={role} title="Học phí" subtitle={displayName}>
+    <PageShell
+      role={role}
+      title="Học phí"
+      subtitle={displayName}
+      back="/teacher"
+    >
       <ClassTabs
         classes={classes!}
         selectedId={selected.id}
@@ -273,10 +277,7 @@ export default async function TuitionPage({
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {row.due > row.paid && (
-                    <ActionForm
-                      action={recordPayment}
-                      buttonLabel="Đã đóng đủ"
-                    >
+                    <ActionForm action={recordPayment} buttonLabel="Đã đóng đủ">
                       <input type="hidden" name="classId" value={selected.id} />
                       <input type="hidden" name="studentId" value={row.id} />
                       <input type="hidden" name="month" value={month} />

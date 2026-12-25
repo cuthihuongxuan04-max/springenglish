@@ -13,6 +13,7 @@ import {
   type UnitKey,
   type UnitQuestion,
   type UnitResult,
+  unitListPath,
 } from "@/lib/units";
 
 type ExerciseDetail = {
@@ -96,6 +97,11 @@ export default async function TeacherUnitExercisePage({
     <PageShell
       role={role}
       title={`${kinds[exercise.kind].label}: ${exercise.title}`}
+      back={unitListPath(selected.id, {
+        unit: exercise.unit,
+        topicId: exercise.topic_id,
+        kind: exercise.kind,
+      })}
       subtitle={
         exercise.unit ? `Unit ${exercise.unit}` : exercise.unit_topics?.name
       }
@@ -140,7 +146,9 @@ export default async function TeacherUnitExercisePage({
           exerciseId={exercise.id}
         />
       </section>
-      <h2 className="mb-3 font-medium">Sửa bài</h2>
+      <h2 id="sua" className="mb-3 scroll-mt-4 font-medium">
+        Sửa bài
+      </h2>
       <UnitEditor
         key={exercise.id}
         id={exercise.id}

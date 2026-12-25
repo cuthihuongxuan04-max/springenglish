@@ -1,4 +1,3 @@
-import Link from "next/link";
 import ActionForm from "@/components/action-form";
 import HomeworkMode from "@/components/homework-mode";
 import DueDate from "@/components/due-date";
@@ -6,6 +5,8 @@ import Field, { inputClass } from "@/components/field";
 import ChoiceButtons from "@/components/choice-buttons";
 import ClassNav from "@/components/class-nav";
 import PageShell from "@/components/page-shell";
+import WorkCard from "@/components/work-card";
+import WorkTools from "@/components/work-tools";
 import { requireTeacherClass } from "@/lib/auth";
 import {
   countStages,
@@ -52,7 +53,15 @@ export default async function TeacherHomeworkPage({
   const items = (assignments ?? []).filter((item) => item.stage === stage);
 
   return (
-    <PageShell role={role} title={classRow.name}>
+    <PageShell
+      role={role}
+      title={classRow.name}
+      back={
+        stage
+          ? `/teacher/homework?class=${classRow.id}`
+          : `/teacher/classes/${classRow.id}`
+      }
+    >
       <ClassNav
         classId={classRow.id}
         grade={classRow.grade}
@@ -167,10 +176,18 @@ export default async function TeacherHomeworkPage({
           const ungraded = item.submissions.filter((s) => !s.graded_at).length;
           const unfinished = item.submissions.filter(isUnfinished).length;
           return (
-            <Link
+            <WorkCard
               key={item.id}
               href={`/teacher/homework/${item.id}`}
-              className="rounded-2xl border border-accent-dark/20 px-4 py-3 hover:bg-accent-dark/5"
+              tools={
+                <WorkTools
+                  kind="homework"
+                  id={item.id}
+                  title={item.title}
+                  done={item.submissions.length}
+                  editHref={`/teacher/homework/${item.id}?edit=1`}
+                />
+              }
             >
               <span className="block break-words font-medium">
                 {item.title}
@@ -185,7 +202,7 @@ export default async function TeacherHomeworkPage({
                 {ungraded > 0 && `, ${ungraded} bài chờ chấm`}
                 {unfinished > 0 && `, ${unfinished} em chưa hoàn thành`}
               </span>
-            </Link>
+            </WorkCard>
           );
         })}
       </div>

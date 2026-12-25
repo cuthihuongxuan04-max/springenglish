@@ -651,3 +651,17 @@ export function missingMeanings(
     )
     .map(({ label }) => label);
 }
+
+// Trang danh sách có bài này: đúng Unit và đúng phần, hoặc đúng chuyên đề
+export function unitListPath(
+  classId: string,
+  place: { unit?: number | null; topicId?: string | null; kind: Kind },
+  path: "/teacher/units" | "/student/units" = "/teacher/units",
+) {
+  return `${path}?${new URLSearchParams({
+    class: classId,
+    ...(place.unit
+      ? { unit: String(place.unit), part: kinds[place.kind].part }
+      : { topic: place.topicId ?? "" }),
+  })}`;
+}

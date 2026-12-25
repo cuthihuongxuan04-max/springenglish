@@ -3,6 +3,8 @@ import ChoiceButtons from "@/components/choice-buttons";
 import DueDate from "@/components/due-date";
 import ClassNav from "@/components/class-nav";
 import PageShell from "@/components/page-shell";
+import WorkCard from "@/components/work-card";
+import WorkTools from "@/components/work-tools";
 import { requireTeacherClass } from "@/lib/auth";
 import {
   countLessonTypes,
@@ -23,6 +25,9 @@ type LessonRow = LessonContent & {
   speaking_comments: ({ student_id: string } & SpeakingComment)[];
 };
 
+const spokenCount = (lesson: LessonRow) =>
+  new Set(lesson.recordings.map((item) => item.student_id)).size;
+
 function progressText(lesson: LessonRow) {
   const spoken = new Set(lesson.recordings.map((item) => item.student_id));
   const total = lesson.classes.class_members[0]?.count ?? 0;
@@ -33,8 +38,8 @@ function progressText(lesson: LessonRow) {
     const feedback = Object.values(
       feedbackBySentence(
         lesson.speaking_comments.filter(own),
-        lesson.recordings.filter(own)
-      )
+        lesson.recordings.filter(own),
+      ),
     );
     return feedback.length === 0 || feedback.some((item) => item.retaken);
   }).length;
@@ -50,12 +55,12 @@ export default async function TeacherLessonsPage({
   const type = parseLessonType(params.type);
   const { supabase, role, classRow } = await requireTeacherClass(
     params.class,
-    "lessons"
+    "lessons",
   );
   const { data: lessons, error } = await supabase
     .from("lessons")
     .select(
-      "id, title, due_at, video_id, video_path, sentences, classes(class_members(count)), recordings(student_id, sentence, saved_at), speaking_comments(student_id, sentence, comment, rating, redo_due_at, updated_at)"
+      "id, title, due_at, video_id, video_path, sentences, classes(class_members(count)), recordings(student_id, sentence, saved_at), speaking_comments(student_id, sentence, comment, rating, redo_due_at, updated_at)",
     )
     .eq("class_id", classRow.id)
     .order("created_at", { ascending: false })
@@ -64,7 +69,15 @@ export default async function TeacherLessonsPage({
   const items = (lessons ?? []).filter((lesson) => lessonType(lesson) === type);
 
   return (
-    <PageShell role={role} title={classRow.name}>
+    <PageShell
+      role={role}
+      title={classRow.name}
+      back={
+        type
+          ? `/teacher/lessons?class=${classRow.id}`
+          : `/teacher/classes/${classRow.id}`
+      }
+    >
       <ClassNav
         classId={classRow.id}
         grade={classRow.grade}
@@ -91,7 +104,9 @@ export default async function TeacherLessonsPage({
           </p>
         )}
         {lessons?.length === 0 && (
-          <p className="text-sm text-foreground/70">Chưa có bài luyện nói nào.</p>
+          <p className="text-sm text-foreground/70">
+            Chưa có bài luyện nói nào.
+          </p>
         )}
         {lessons && lessons.length > 0 && (
           <ChoiceButtons
@@ -107,12 +122,22 @@ export default async function TeacherLessonsPage({
           <p className="text-sm text-foreground/70">Phần này chưa có bài.</p>
         )}
         {items.map((lesson) => (
-          <Link
+          <WorkCard
             key={lesson.id}
             href={`/teacher/lessons/${lesson.id}`}
-            className="rounded-2xl border border-accent-dark/20 px-4 py-3 hover:bg-accent-dark/5"
+            tools={
+              <WorkTools
+                kind="lesson"
+                id={lesson.id}
+                title={lesson.title}
+                done={spokenCount(lesson)}
+                editHref={`/teacher/lessons/${lesson.id}?edit=1`}
+              />
+            }
           >
-            <span className="block break-words font-medium">{lesson.title}</span>
+            <span className="block break-words font-medium">
+              {lesson.title}
+            </span>
             <span className="block text-sm text-foreground/70">
               {lesson.sentences.length} câu
             </span>
@@ -120,7 +145,7 @@ export default async function TeacherLessonsPage({
             <span className="text-sm text-accent-dark">
               {progressText(lesson)}
             </span>
-          </Link>
+          </WorkCard>
         ))}
       </div>
     </PageShell>

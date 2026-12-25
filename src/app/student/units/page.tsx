@@ -32,6 +32,7 @@ export default async function StudentUnitsPage({
     <PageShell
       role="student"
       title="Học theo Unit"
+      back={isHome ? "/student" : `/student/units?class=${studentClass.id}`}
       subtitle={studentClass.name}
       studentClass={studentClass}
       aside={

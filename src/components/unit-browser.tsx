@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import ChoiceButtons from "@/components/choice-buttons";
 import DueDate from "@/components/due-date";
+import WorkCard from "@/components/work-card";
 import type { UnitExerciseRow } from "@/lib/unit-bank";
 import {
   kindList,
@@ -25,6 +26,7 @@ export default function UnitBrowser({
   describe,
   addLinks = false,
   dueTool,
+  itemTools,
   topicTools,
   addTopic,
   summary,
@@ -37,6 +39,7 @@ export default function UnitBrowser({
   describe: (exercise: UnitExerciseRow) => string;
   addLinks?: boolean;
   dueTool?: (place: { unit?: string; topic?: string }) => ReactNode;
+  itemTools?: (exercise: UnitExerciseRow) => ReactNode;
   topicTools?: (topic: UnitTopic, isEmpty: boolean) => ReactNode;
   addTopic?: ReactNode;
   summary?: ReactNode;
@@ -114,12 +117,6 @@ export default function UnitBrowser({
 
   return (
     <div className="flex flex-col gap-3">
-      <Link
-        href={link({})}
-        className="self-start text-sm font-medium text-accent-dark"
-      >
-        ← Tất cả Unit và chuyên đề
-      </Link>
       <h2 className="break-words text-lg font-semibold text-accent-dark">
         {unit ? `Unit ${unit}` : topic!.name}
       </h2>
@@ -152,13 +149,13 @@ export default function UnitBrowser({
               <p className="text-sm text-foreground/70">Chưa có bài.</p>
             )}
             {items.map((item) => (
-              <Link
+              <WorkCard
                 key={item.id}
                 href={{
                   pathname: `${path}/${item.id}`,
                   query: { class: classId },
                 }}
-                className="rounded-2xl border border-accent-dark/20 px-4 py-3 hover:bg-accent-dark/5"
+                tools={itemTools?.(item)}
               >
                 <span className="block break-words font-medium">
                   {item.title}
@@ -170,7 +167,7 @@ export default function UnitBrowser({
                 <span className="text-sm text-accent-dark">
                   {describe(item)}
                 </span>
-              </Link>
+              </WorkCard>
             ))}
             {addLinks && unit && (
               <AddLink kind={kind} classId={classId} place={place} />

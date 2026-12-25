@@ -3,7 +3,7 @@ import PageShell from "@/components/page-shell";
 import UnitEditor from "@/components/unit-editor";
 import { requireArea } from "@/lib/auth";
 import { loadUnitBank } from "@/lib/unit-bank";
-import { isKind, kinds, parseUnit } from "@/lib/units";
+import { isKind, kinds, parseUnit, unitListPath } from "@/lib/units";
 
 export default async function NewUnitExercisePage({
   searchParams,
@@ -32,6 +32,7 @@ export default async function NewUnitExercisePage({
     <PageShell
       role={role}
       title={`Thêm bài: ${kinds[kind].label}`}
+      back={unitListPath(classRow.id, { unit, topicId: topic?.id, kind })}
       subtitle={unit ? `Unit ${unit}` : topic!.name}
     >
       <UnitEditor

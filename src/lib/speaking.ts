@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Sentence } from "@/lib/subtitles";
 
 export const RECORDINGS_BUCKET = "recordings";
+export const VIDEOS_BUCKET = "videos";
 
 export type Recording = { student_id: string; sentence: number; path: string };
 
@@ -30,7 +31,7 @@ export type LessonContent =
 type QuestionLesson = Extract<LessonContent, { sentences: Question[] }>;
 
 export function isQuestionLesson<T extends LessonContent>(
-  lesson: T
+  lesson: T,
 ): lesson is T & QuestionLesson {
   return lesson.video_id === null && lesson.video_path === null;
 }
@@ -41,12 +42,10 @@ export function answerLabel(lesson: LessonContent, index: number) {
 
 // url là video vừa chọn từ máy, chưa tải lên
 export type VideoSource =
-  | { youTubeId: string }
-  | { path: string }
-  | { url: string };
+  { youTubeId: string } | { path: string } | { url: string };
 
 export function videoSource(
-  lesson: Exclude<LessonContent, QuestionLesson>
+  lesson: Exclude<LessonContent, QuestionLesson>,
 ): VideoSource {
   return lesson.video_id === null
     ? { path: lesson.video_path }
@@ -83,7 +82,7 @@ export function picturePaths(lesson: LessonContent): string[] {
 export async function signPaths(
   supabase: SupabaseClient,
   bucket: string,
-  paths: string[]
+  paths: string[],
 ): Promise<Map<string, string>> {
   if (paths.length === 0) return new Map();
   const { data } = await supabase.storage
@@ -91,8 +90,8 @@ export async function signPaths(
     .createSignedUrls(paths, 3 * 60 * 60);
   return new Map(
     data?.flatMap((item) =>
-      item.path && item.signedUrl ? [[item.path, item.signedUrl]] : []
-    )
+      item.path && item.signedUrl ? [[item.path, item.signedUrl]] : [],
+    ),
   );
 }
 
@@ -137,7 +136,7 @@ export type Feedback = {
 
 export function feedbackBySentence(
   comments: SpeakingComment[],
-  takes: Take[]
+  takes: Take[],
 ): Record<number, Feedback> {
   return Object.fromEntries(
     comments.map(({ sentence, comment, rating, redo_due_at, updated_at }) => {
@@ -156,13 +155,13 @@ export function feedbackBySentence(
           late: redo_due_at !== null && doneAt > new Date(redo_due_at),
         },
       ];
-    })
+    }),
   );
 }
 
 export function countRedo(comments: SpeakingComment[], takes: Take[]) {
   return Object.values(feedbackBySentence(comments, takes)).filter(
-    ({ redo }) => redo
+    ({ redo }) => redo,
   ).length;
 }
 

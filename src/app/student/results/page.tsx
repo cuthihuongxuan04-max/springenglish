@@ -1,7 +1,7 @@
 import PageShell from "@/components/page-shell";
 import ResultsView from "@/components/results-view";
 import SpeakingSummary from "@/components/speaking-summary";
-import { requireStudentClass } from "@/lib/auth";
+import { requireStudentClass, studentClassPath } from "@/lib/auth";
 import { loadClassData, studentProgress } from "@/lib/progress";
 
 export default async function StudentResultsPage({
@@ -15,6 +15,7 @@ export default async function StudentResultsPage({
     <PageShell
       role="student"
       title="Kết quả"
+      back={studentClassPath(studentClass)}
       subtitle={studentClass.name}
       studentClass={studentClass}
     >

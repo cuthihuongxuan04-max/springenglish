@@ -41,6 +41,7 @@ export default async function MiniTestPage({
       role={role}
       title={test ? `Sửa điểm: ${test.title}` : "Nhập điểm mini test"}
       subtitle={classRow.name}
+      back={`/teacher/results?class=${classId}`}
     >
       <ActionForm
         action={saveMiniTest}
@@ -76,7 +77,7 @@ export default async function MiniTestPage({
             id: member.student_id,
             name: member.profiles?.full_name ?? member.profiles?.email,
             scores: test?.mini_test_scores.find(
-              (item) => item.student_id === member.student_id
+              (item) => item.student_id === member.student_id,
             ),
           }))}
         />

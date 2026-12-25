@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import type { FormState } from "@/components/single-field-form";
 import { requireArea } from "@/lib/auth";
 import { fromInputTime } from "@/lib/dates";
+import { HOMEWORK_BUCKET } from "@/lib/homework";
 import {
   feedbackNotes,
   notifyFeedback,
@@ -14,6 +15,8 @@ import {
   answerLabel,
   NEEDS_REDO,
   ratingLabels,
+  RECORDINGS_BUCKET,
+  VIDEOS_BUCKET,
   type LessonContent,
   type Question,
 } from "@/lib/speaking";
@@ -178,20 +181,49 @@ export async function saveSpeakingComments(
   return { success: feedbackNotes[email] };
 }
 
+// withWork: giáo viên đã đồng ý xóa luôn video của học sinh
 export async function deleteLesson(
   lessonId: string,
+  withWork: boolean,
 ): Promise<{ error?: string }> {
   const { supabase } = await requireArea("teacher");
+  const { data: lesson } = await supabase
+    .from("lessons")
+    .select("video_path, sentences, recordings(path)")
+    .eq("id", lessonId)
+    .maybeSingle()
+    .overrideTypes<
+      {
+        video_path: string | null;
+        sentences: { image?: string }[];
+        recordings: { path: string }[];
+      },
+      { merge: false }
+    >();
   const { error } = await supabase.rpc("delete_lesson", {
     p_lesson_id: lessonId,
+    p_with_recordings: withWork,
   });
   if (error) {
     return {
       error: error.message.includes("HAS_RECORDINGS")
-        ? "Đã có học sinh nộp bài nói nên không xóa được."
+        ? "Vừa có học sinh nộp bài nói. Bạn tải lại trang rồi bấm xóa lại nhé."
         : "Không xóa được bài, vui lòng thử lại.",
     };
   }
+
+  const unused = {
+    [VIDEOS_BUCKET]: lesson?.video_path ? [lesson.video_path] : [],
+    [HOMEWORK_BUCKET]:
+      lesson?.sentences.flatMap(({ image }) => image ?? []) ?? [],
+    [RECORDINGS_BUCKET]: lesson?.recordings.map(({ path }) => path) ?? [],
+  };
+  await Promise.all(
+    Object.entries(unused).map(
+      ([bucket, paths]) =>
+        paths.length > 0 && supabase.storage.from(bucket).remove(paths),
+    ),
+  );
   revalidatePath("/teacher/lessons");
   return {};
 }

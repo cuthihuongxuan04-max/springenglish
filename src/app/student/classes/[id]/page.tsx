@@ -65,6 +65,7 @@ export default async function StudentClassPage({
     <PageShell
       role="student"
       title={studentClass.name}
+      back="/student"
       subtitle={displayName}
       aside={
         <RankingAside

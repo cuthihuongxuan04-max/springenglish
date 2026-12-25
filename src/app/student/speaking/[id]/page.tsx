@@ -39,7 +39,7 @@ export default async function StudentLessonPage({
   const { data: lesson } = await supabase
     .from("lessons")
     .select(
-      "id, class_id, title, due_at, video_id, video_path, sentences, classes(name, grade), recordings(student_id, sentence, path, saved_at), speaking_comments(sentence, comment, rating, redo_due_at, updated_at), speaking_notes(question, notes)"
+      "id, class_id, title, due_at, video_id, video_path, sentences, classes(name, grade), recordings(student_id, sentence, path, saved_at), speaking_comments(sentence, comment, rating, redo_due_at, updated_at), speaking_notes(question, notes)",
     )
     .eq("id", id)
     .maybeSingle()
@@ -55,7 +55,7 @@ export default async function StudentLessonPage({
     signPaths(
       supabase,
       RECORDINGS_BUCKET,
-      lesson.recordings.map((item) => item.path)
+      lesson.recordings.map((item) => item.path),
     ),
     signPaths(supabase, HOMEWORK_BUCKET, picturePaths(lesson)),
   ]);
@@ -63,7 +63,10 @@ export default async function StudentLessonPage({
     lessonId: lesson.id,
     folder: `${lesson.class_id}/${lesson.id}/${userId}`,
     savedUrls: Object.fromEntries(
-      lesson.recordings.map((item) => [item.sentence, urls.get(item.path) ?? ""])
+      lesson.recordings.map((item) => [
+        item.sentence,
+        urls.get(item.path) ?? "",
+      ]),
     ),
     feedback: feedbackBySentence(lesson.speaking_comments, lesson.recordings),
   };
@@ -72,6 +75,7 @@ export default async function StudentLessonPage({
     <PageShell
       role="student"
       title={lesson.title}
+      back={`/student/speaking?class=${lesson.class_id}&type=${lessonType(lesson)}`}
       subtitle={lesson.classes.name}
       dueAt={lesson.due_at}
       studentClass={studentClass}
@@ -81,7 +85,7 @@ export default async function StudentLessonPage({
           {...practice}
           questions={lesson.sentences}
           savedNotes={Object.fromEntries(
-            lesson.speaking_notes.map((item) => [item.question, item.notes])
+            lesson.speaking_notes.map((item) => [item.question, item.notes]),
           )}
           aiIdeas={ideasEnabled()}
           pictureUrls={Object.fromEntries(pictures)}

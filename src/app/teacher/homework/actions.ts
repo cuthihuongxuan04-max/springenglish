@@ -12,6 +12,7 @@ import { requireArea } from "@/lib/auth";
 import { fromInputTime } from "@/lib/dates";
 import {
   buildAiGrade,
+  HOMEWORK_BUCKET,
   isAudio,
   linkFiles,
   parseFiles,
@@ -30,7 +31,7 @@ import {
   pickGaps,
 } from "@/lib/guide";
 import { emailNotes, notifyStudents } from "@/lib/notify";
-import { sheetExercises, type Worksheet } from "@/lib/worksheet";
+import { sheetExercises, type Sheet, type Worksheet } from "@/lib/worksheet";
 
 // Bài dài hơn mức này thì tốn tiền AI và thường là nộp nhầm file
 const MAX_AI_TEXT = 60_000;
@@ -440,21 +441,104 @@ export async function saveGuide(formData: FormData): Promise<FormState> {
   };
 }
 
+// Audio gắn với từng bài nghe trong đề thì phải giữ, bỏ đi là bài nghe mất tiếng
+const audioInSheet = (sheet: Sheet | null) =>
+  new Set(sheet?.exercises?.flatMap(({ audio }) => audio ?? []));
+
+export async function updateAssignment(formData: FormData): Promise<FormState> {
+  const { supabase } = await requireArea("teacher");
+  const id = String(formData.get("assignmentId") ?? "");
+  const title = String(formData.get("title") ?? "").trim();
+  const dueAt = fromInputTime(String(formData.get("dueAt") ?? ""));
+  if (!title || title.length > 200) {
+    return { error: "Tên bài cần có từ 1 đến 200 ký tự." };
+  }
+  if (Number.isNaN(dueAt.getTime())) {
+    return { error: "Vui lòng chọn hạn nộp." };
+  }
+
+  const { data: assignment } = await supabase
+    .from("assignments")
+    .select("files, sheet")
+    .eq("id", id)
+    .maybeSingle()
+    .overrideTypes<
+      { files: StoredFile[]; sheet: Sheet | null },
+      { merge: false }
+    >();
+  if (!assignment) return { error: "Không tìm thấy bài này." };
+  const locked = audioInSheet(assignment.sheet);
+  const unwanted = new Set(formData.getAll("removeFile").map(String));
+  const removed = assignment.files.filter(
+    ({ path }) => unwanted.has(path) && !locked.has(path),
+  );
+  const files = [
+    ...assignment.files.filter((file) => !removed.includes(file)),
+    ...uploadedFiles(formData),
+  ];
+
+  const { error } = await supabase.rpc("update_assignment", {
+    p_assignment_id: id,
+    p_title: title,
+    p_instructions: String(formData.get("instructions") ?? ""),
+    p_skill: String(formData.get("skill") ?? ""),
+    p_stage: String(formData.get("stage") ?? ""),
+    p_due_at: dueAt.toISOString(),
+    p_files: files,
+  });
+  if (error) {
+    if (error.message.includes("DUE_PAST")) {
+      return { error: "Hạn nộp mới phải sau thời điểm hiện tại." };
+    }
+    if (error.message.includes("INVALID_FILES")) {
+      return { error: "Mỗi bài gửi kèm tối đa 10 file." };
+    }
+    return { error: "Không lưu được, vui lòng thử lại." };
+  }
+  if (removed.length > 0) {
+    await supabase.storage
+      .from(HOMEWORK_BUCKET)
+      .remove(removed.map(({ path }) => path));
+  }
+
+  revalidatePath("/teacher/homework", "layout");
+  return { success: "Đã lưu thay đổi." };
+}
+
+// withWork: giáo viên đã đồng ý xóa luôn bài làm của học sinh
 export async function deleteAssignment(
   assignmentId: string,
+  withWork: boolean,
 ): Promise<FormState> {
   const { supabase } = await requireArea("teacher");
+  const { data: assignment } = await supabase
+    .from("assignments")
+    .select("files, submissions(files)")
+    .eq("id", assignmentId)
+    .maybeSingle()
+    .overrideTypes<
+      { files: StoredFile[]; submissions: { files: StoredFile[] }[] },
+      { merge: false }
+    >();
   const { error } = await supabase.rpc("delete_assignment", {
     p_assignment_id: assignmentId,
+    p_with_submissions: withWork,
   });
   if (error) {
     return {
       error: error.message.includes("HAS_SUBMISSIONS")
-        ? "Đã có học sinh nộp bài nên không xóa được."
+        ? "Vừa có học sinh nộp bài. Bạn tải lại trang rồi bấm xóa lại nhé."
         : "Không xóa được bài, vui lòng thử lại.",
     };
   }
 
+  const paths = [
+    ...(assignment?.files ?? []),
+    ...(assignment?.submissions ?? []).flatMap(({ files }) => files),
+  ].map(({ path }) => path);
+  if (paths.length > 0) {
+    await supabase.storage.from(HOMEWORK_BUCKET).remove(paths);
+  }
   revalidatePath("/teacher/homework");
   return {};
 }

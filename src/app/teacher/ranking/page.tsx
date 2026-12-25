@@ -9,7 +9,11 @@ export default async function TeacherRankingPage({
   const params = await searchParams;
   const { supabase, role, classRow } = await requireTeacherClass(params.class);
   return (
-    <PageShell role={role} title={classRow.name}>
+    <PageShell
+      role={role}
+      title={classRow.name}
+      back={`/teacher/classes/${classRow.id}`}
+    >
       <ClassNav
         classId={classRow.id}
         grade={classRow.grade}

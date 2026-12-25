@@ -758,8 +758,39 @@ begin
 end;
 $$;
 
--- Chỉ xóa được bài chưa có ai nộp, để không làm mất bài làm của học sinh
-create or replace function public.delete_assignment(p_assignment_id uuid)
+-- Sửa thông tin bài đã giao. Hạn nộp mới phải ở tương lai, còn hạn cũ thì được giữ nguyên.
+create or replace function public.update_assignment(
+  p_assignment_id uuid, p_title text, p_instructions text, p_skill text, p_stage text,
+  p_due_at timestamptz, p_files jsonb
+)
+returns void
+language plpgsql
+security definer set search_path = ''
+as $$
+declare
+  target public.assignments;
+begin
+  if not public.is_assignment_staff(p_assignment_id) then
+    raise exception 'NOT_CLASS_STAFF';
+  end if;
+  select * into target from public.assignments where id = p_assignment_id for update;
+  if p_due_at < now()
+    and date_trunc('minute', p_due_at) <> date_trunc('minute', target.due_at) then
+    raise exception 'DUE_PAST';
+  end if;
+  perform private.check_files(p_files, target.class_id || '/assignment/');
+  update public.assignments
+  set title = trim(p_title), instructions = trim(p_instructions), skill = p_skill,
+      stage = p_stage, due_at = p_due_at, files = p_files
+  where id = p_assignment_id;
+end;
+$$;
+
+-- Bài đã có người nộp chỉ xóa được khi giáo viên xác nhận xóa luôn bài làm của học sinh
+drop function if exists public.delete_assignment(uuid);
+create or replace function public.delete_assignment(
+  p_assignment_id uuid, p_with_submissions boolean default false
+)
 returns void
 language plpgsql
 security definer set search_path = ''
@@ -770,7 +801,9 @@ begin
   end if;
   -- Khóa bài lại để không có ai nộp đúng lúc đang xóa
   perform 1 from public.assignments where id = p_assignment_id for update;
-  if exists (select 1 from public.submissions where assignment_id = p_assignment_id) then
+  if not p_with_submissions and exists (
+    select 1 from public.submissions where assignment_id = p_assignment_id
+  ) then
     raise exception 'HAS_SUBMISSIONS';
   end if;
   delete from public.assignments where id = p_assignment_id;
@@ -1029,7 +1062,8 @@ revoke execute on function
   public.create_assignment(uuid, text, text, text, timestamptz, jsonb, jsonb, text, jsonb),
   public.save_worksheet(uuid, jsonb, jsonb),
   public.save_answer_key(uuid, jsonb),
-  public.delete_assignment(uuid),
+  public.update_assignment(uuid, text, text, text, text, timestamptz, jsonb),
+  public.delete_assignment(uuid, boolean),
   public.submit_homework(uuid, text, jsonb, jsonb),
   public.grade_submission(uuid, numeric, text),
   public.can_write_homework_file(text),
@@ -1041,7 +1075,8 @@ grant execute on function
   public.create_assignment(uuid, text, text, text, timestamptz, jsonb, jsonb, text, jsonb),
   public.save_worksheet(uuid, jsonb, jsonb),
   public.save_answer_key(uuid, jsonb),
-  public.delete_assignment(uuid),
+  public.update_assignment(uuid, text, text, text, text, timestamptz, jsonb),
+  public.delete_assignment(uuid, boolean),
   public.submit_homework(uuid, text, jsonb, jsonb),
   public.grade_submission(uuid, numeric, text),
   public.can_write_homework_file(text),
@@ -2006,7 +2041,11 @@ as $$
   );
 $$;
 
-create or replace function public.delete_lesson(p_lesson_id uuid)
+-- Bài đã có người nói chỉ xóa được khi giáo viên xác nhận xóa luôn video của học sinh
+drop function if exists public.delete_lesson(uuid);
+create or replace function public.delete_lesson(
+  p_lesson_id uuid, p_with_recordings boolean default false
+)
 returns void
 language plpgsql
 security definer set search_path = ''
@@ -2016,7 +2055,9 @@ begin
     raise exception 'NOT_CLASS_STAFF';
   end if;
   perform 1 from public.lessons where id = p_lesson_id for update;
-  if exists (select 1 from public.recordings where lesson_id = p_lesson_id) then
+  if not p_with_recordings and exists (
+    select 1 from public.recordings where lesson_id = p_lesson_id
+  ) then
     raise exception 'HAS_RECORDINGS';
   end if;
   delete from public.lessons where id = p_lesson_id;
@@ -2129,7 +2170,7 @@ grant select on public.lessons, public.recordings to authenticated;
 revoke execute on function
   public.is_lesson_staff(uuid),
   public.save_lesson(uuid, uuid, text, text, text, jsonb, timestamptz),
-  public.delete_lesson(uuid),
+  public.delete_lesson(uuid, boolean),
   public.save_recording(uuid, integer, text, text, integer),
   public.can_write_recording(text),
   public.can_read_recording(text),
@@ -2138,7 +2179,7 @@ from public, anon;
 grant execute on function
   public.is_lesson_staff(uuid),
   public.save_lesson(uuid, uuid, text, text, text, jsonb, timestamptz),
-  public.delete_lesson(uuid),
+  public.delete_lesson(uuid, boolean),
   public.save_recording(uuid, integer, text, text, integer),
   public.can_write_recording(text),
   public.can_read_recording(text),
@@ -2436,6 +2477,21 @@ create policy "Videos: remove unused"
   on storage.objects for delete to authenticated
   using (
     bucket_id = 'videos' and public.can_write_video(name) and not public.is_video_used(name)
+  );
+
+-- Xóa bài thì giáo viên dọn được cả file của học sinh không còn bài nào dùng.
+-- can_write_video: là giáo viên hoặc trợ giảng của lớp ở đầu đường dẫn.
+drop policy if exists "Homework files: staff remove unused" on storage.objects;
+create policy "Homework files: staff remove unused"
+  on storage.objects for delete to authenticated
+  using (
+    bucket_id = 'homework' and public.can_write_video(name) and not public.is_homework_file_used(name)
+  );
+drop policy if exists "Recordings: staff remove unused" on storage.objects;
+create policy "Recordings: staff remove unused"
+  on storage.objects for delete to authenticated
+  using (
+    bucket_id = 'recordings' and public.can_write_video(name) and not public.is_recording_used(name)
   );
 
 -- ===== Học phí mỗi 10 buổi và liên hệ phụ huynh =====

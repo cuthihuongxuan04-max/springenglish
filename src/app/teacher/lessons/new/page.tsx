@@ -16,6 +16,7 @@ export default async function NewLessonPage({
       role={role}
       title={isQuestions ? "Thêm bài Speaking IELTS" : "Thêm bài Shadowing"}
       subtitle={classRow.name}
+      back={`/teacher/lessons?class=${classRow.id}`}
     >
       {isQuestions ? (
         <QuestionEditor classId={classRow.id} />
