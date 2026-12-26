@@ -30,12 +30,15 @@ function extensionOf(name: string) {
 }
 
 // Ảnh chụp từ điện thoại rất nặng, thu nhỏ để nộp nhanh và đỡ tốn dung lượng
-async function shrinkImage(file: File): Promise<File> {
+export async function shrinkImage(
+  file: File,
+  maxSide = MAX_IMAGE_SIDE,
+): Promise<File> {
   try {
     const bitmap = await createImageBitmap(file);
     const scale = Math.min(
       1,
-      MAX_IMAGE_SIDE / Math.max(bitmap.width, bitmap.height)
+      maxSide / Math.max(bitmap.width, bitmap.height)
     );
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(bitmap.width * scale);

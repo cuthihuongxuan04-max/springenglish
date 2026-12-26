@@ -9,7 +9,8 @@ import {
   useWordReview,
   type ModeProps,
 } from "@/components/word-review";
-import { sameWord, shuffle, speak } from "@/lib/vocab";
+import { WordImage } from "@/components/word-images";
+import { sameWord, shuffle } from "@/lib/vocab";
 
 // Xem nghĩa hoặc nghe rồi gõ lại từ. Từ sai quay lại ở cuối lượt.
 export default function WordTyping(props: ModeProps) {
@@ -36,13 +37,13 @@ export default function WordTyping(props: ModeProps) {
     const known = sameWord(text, card.word);
     setChecked(known ? "right" : "wrong");
     record(card, known);
-    speak(card.word);
   }
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
       <Progress done={words.length - queue.length} total={words.length} />
       <div className="flex min-h-36 flex-col items-center justify-center gap-3 rounded-3xl bg-background px-5 py-6 text-center [overflow-wrap:anywhere]">
+        <WordImage word={card.word} className="max-h-36" />
         <span className="text-xl font-medium">{card.meaning}</span>
         <SpeakButton word={card.word} />
       </div>
@@ -77,7 +78,6 @@ export default function WordTyping(props: ModeProps) {
             onClick={() => {
               setChecked("wrong");
               record(card, false);
-              speak(card.word);
             }}
             className="rounded-full border border-accent-dark/30 px-5 py-3 text-accent-dark"
           >

@@ -1,8 +1,10 @@
 import { redirect } from "next/navigation";
+import { cache } from "react";
 import { areaOf, toRole, type Area } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 
-export async function requireArea(area: Area) {
+// Gọi nhiều lần trong một trang thì cũng chỉ hỏi database một lần
+export const requireArea = cache(async (area: Area) => {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   const user = data?.claims;
@@ -28,6 +30,16 @@ export async function requireArea(area: Area) {
     userId: user.sub,
     displayName: profile?.full_name ?? user.email,
   };
+});
+
+async function findClass(id: string | string[] | undefined) {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("classes")
+    .select("id, name, grade, teacher_id")
+    .eq("id", String(id))
+    .maybeSingle();
+  return data;
 }
 
 export function studentClassPath({
@@ -47,12 +59,10 @@ export async function requireStudentClass(
   classId: string | string[] | undefined,
   area?: "units" | "lessons",
 ) {
-  const session = await requireArea("student");
-  const { data: studentClass } = await session.supabase
-    .from("classes")
-    .select("id, name, grade, teacher_id")
-    .eq("id", String(classId))
-    .maybeSingle();
+  const [session, studentClass] = await Promise.all([
+    requireArea("student"),
+    findClass(classId),
+  ]);
 
   if (!studentClass) {
     redirect("/student");
@@ -70,12 +80,10 @@ export async function requireTeacherClass(
   classId: string | string[] | undefined,
   area?: "units" | "lessons",
 ) {
-  const session = await requireArea("teacher");
-  const { data: classRow } = await session.supabase
-    .from("classes")
-    .select("id, name, grade, teacher_id")
-    .eq("id", String(classId))
-    .maybeSingle();
+  const [session, classRow] = await Promise.all([
+    requireArea("teacher"),
+    findClass(classId),
+  ]);
 
   if (!classRow) {
     redirect("/teacher");

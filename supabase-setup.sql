@@ -4101,6 +4101,9 @@ create table if not exists public.vocab_sets (
 );
 create index if not exists vocab_sets_class_id_idx
   on public.vocab_sets (class_id, created_at desc);
+-- Để trang danh sách không phải tải hết các từ chỉ để đếm
+alter table public.vocab_sets add column if not exists word_count integer
+  generated always as (jsonb_array_length(words)) stored;
 
 -- Thẻ riêng của từng học sinh: từ em đã ôn trong bộ của lớp, và từ em tự lưu vào sổ (saved).
 -- box: số lần nhớ liên tiếp, càng cao thì càng lâu mới phải ôn lại.
@@ -4353,3 +4356,67 @@ grant execute on function
   public.save_word(text, text, text), public.remove_word(text),
   public.review_word(text, text, text, boolean), public.my_streak()
 to authenticated;
+
+-- ===== Ảnh học sinh tự chèn vào thẻ từ =====
+-- Mỗi em một ảnh cho một từ, chỉ em đó thấy, dùng chung ở mọi bộ có từ này
+create table if not exists public.word_images (
+  student_id uuid not null references public.profiles(id) on delete cascade,
+  word text not null check (char_length(word) between 1 and 100),
+  path text not null,
+  primary key (student_id, word)
+);
+
+-- Bỏ trống p_path là gỡ ảnh. Trả về ảnh cũ để web dọn khỏi kho.
+create or replace function public.set_word_image(p_word text, p_path text)
+returns text
+language plpgsql
+security definer set search_path = ''
+as $$
+declare
+  target_word constant text := lower(trim(p_word));
+  old_path text;
+begin
+  if not exists (
+    select 1 from public.profiles where id = auth.uid() and role = 'student'
+  ) then
+    raise exception 'NOT_STUDENT';
+  end if;
+  delete from public.word_images
+  where student_id = auth.uid() and word = target_word returning path into old_path;
+  if p_path is not null then
+    if p_path !~ ('^' || auth.uid() || '/[0-9a-f-]{36}\.jpg$') then
+      raise exception 'INVALID_PATH';
+    end if;
+    -- Web tải tối đa 1000 dòng một lần
+    if (select count(*) from public.word_images where student_id = auth.uid()) >= 1000 then
+      raise exception 'TOO_MANY_IMAGES';
+    end if;
+    insert into public.word_images (student_id, word, path)
+    values (auth.uid(), target_word, p_path);
+  end if;
+  return nullif(old_path, p_path);
+end;
+$$;
+
+alter table public.word_images enable row level security;
+revoke all on public.word_images from anon, authenticated;
+grant select on public.word_images to authenticated;
+drop policy if exists "Word images: own" on public.word_images;
+create policy "Word images: own"
+  on public.word_images for select to authenticated
+  using (student_id = auth.uid());
+revoke execute on function public.set_word_image(text, text) from public, anon;
+grant execute on function public.set_word_image(text, text) to authenticated;
+
+-- Kho ảnh (riêng tư): <học sinh>/<tên>.jpg, web đã thu nhỏ trước khi gửi
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('word-images', 'word-images', false, 1048576, array['image/jpeg'])
+on conflict (id) do update set
+  public = excluded.public,
+  file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+drop policy if exists "Word image files: own" on storage.objects;
+create policy "Word image files: own"
+  on storage.objects for all to authenticated
+  using (bucket_id = 'word-images' and split_part(name, '/', 1) = auth.uid()::text)
+  with check (bucket_id = 'word-images' and split_part(name, '/', 1) = auth.uid()::text);

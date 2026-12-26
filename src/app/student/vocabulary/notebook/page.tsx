@@ -1,5 +1,6 @@
 import ConfirmButton from "@/components/confirm-button";
 import PageShell from "@/components/page-shell";
+import { WordImages } from "@/components/word-images";
 import WordList from "@/components/word-list";
 import { requireStudentClass } from "@/lib/auth";
 import type { VocabWord } from "@/lib/vocab";
@@ -8,7 +9,7 @@ import { removeWord } from "../actions";
 export default async function StudentNotebookPage({
   searchParams,
 }: PageProps<"/student/vocabulary/notebook">) {
-  const { supabase, studentClass } = await requireStudentClass(
+  const { supabase, userId, studentClass } = await requireStudentClass(
     (await searchParams).class,
   );
   const { data: words } = await supabase
@@ -38,12 +39,14 @@ export default async function StudentNotebookPage({
         </p>
       )}
       {words && words.length > 0 && (
-        <WordList
-          words={words}
-          tools={(word) => (
-            <ConfirmButton action={removeWord.bind(null, word)} label="Bỏ" />
-          )}
-        />
+        <WordImages userId={userId} words={words}>
+          <WordList
+            words={words}
+            tools={(word) => (
+              <ConfirmButton action={removeWord.bind(null, word)} label="Bỏ" />
+            )}
+          />
+        </WordImages>
       )}
     </PageShell>
   );

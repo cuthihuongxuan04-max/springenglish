@@ -8,7 +8,8 @@ import {
   useWordReview,
   type ModeProps,
 } from "@/components/word-review";
-import { shuffle, speak } from "@/lib/vocab";
+import { WordImage, WordImageButton } from "@/components/word-images";
+import { shuffle } from "@/lib/vocab";
 
 const faceClass =
   "col-start-1 row-start-1 flex min-h-72 flex-col items-center justify-center gap-2 rounded-3xl border border-accent-dark/10 bg-background px-6 py-14 text-center backface-hidden [overflow-wrap:anywhere]";
@@ -24,7 +25,6 @@ export default function Flashcards(props: ModeProps) {
   const [turn, setTurn] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [meaningFirst, setMeaningFirst] = useState(false);
-  const [autoSpeak, setAutoSpeak] = useState(false);
   const card = queue[0];
 
   if (!card) return <Finish {...props} results={results} notice={notice} />;
@@ -35,13 +35,6 @@ export default function Flashcards(props: ModeProps) {
     setFlipped(false);
     setTurn(turn + 1);
     record(card, known);
-    if (autoSpeak && !meaningFirst && rest[0]) speak(rest[0].word);
-  }
-
-  function flip() {
-    setFlipped(!flipped);
-    // Vừa lật từ nghĩa sang từ tiếng Anh
-    if (autoSpeak && meaningFirst && !flipped) speak(card.word);
   }
 
   const word = (
@@ -57,7 +50,10 @@ export default function Flashcards(props: ModeProps) {
     </>
   );
   const meaning = (
-    <span className="text-xl font-medium sm:text-2xl">{card.meaning}</span>
+    <>
+      <WordImage word={card.word} className="max-h-44" />
+      <span className="text-xl font-medium sm:text-2xl">{card.meaning}</span>
+    </>
   );
   return (
     <div className="flex flex-col gap-4">
@@ -67,12 +63,12 @@ export default function Flashcards(props: ModeProps) {
         <button
           key={turn}
           type="button"
-          onClick={flip}
+          onClick={() => setFlipped(!flipped)}
           aria-label={flipped ? "Lật về mặt trước" : "Lật thẻ"}
           className="block w-full"
         >
           <span
-            className={`grid transition-transform duration-500 transform-3d motion-reduce:transition-none ${flipped ? "rotate-y-180" : ""}`}
+            className={`grid transition-transform duration-300 transform-3d motion-reduce:transition-none ${flipped ? "rotate-y-180" : ""}`}
           >
             <span aria-hidden={flipped} className={faceClass}>
               {meaningFirst ? meaning : word}
@@ -129,17 +125,7 @@ export default function Flashcards(props: ModeProps) {
         >
           Hiện nghĩa trước
         </button>
-        <button
-          type="button"
-          aria-pressed={autoSpeak}
-          onClick={() => {
-            setAutoSpeak(!autoSpeak);
-            if (!autoSpeak && (!meaningFirst || flipped)) speak(card.word);
-          }}
-          className={toggleClass}
-        >
-          Tự đọc từ
-        </button>
+        <WordImageButton key={card.word} word={card.word} />
       </div>
       {notice}
     </div>

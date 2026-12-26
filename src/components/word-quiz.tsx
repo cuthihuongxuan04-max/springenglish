@@ -8,9 +8,10 @@ import {
   useWordReview,
   type ModeProps,
 } from "@/components/word-review";
-import { makeQuiz, speak } from "@/lib/vocab";
+import { WordImage } from "@/components/word-images";
+import { makeQuiz } from "@/lib/vocab";
 
-const NEXT_AFTER_MS = 900;
+const NEXT_AFTER_MS = 600;
 
 // Chọn nghĩa của từ hoặc chọn từ của nghĩa. Câu sai quay lại ở cuối lượt.
 export default function WordQuiz(
@@ -37,7 +38,6 @@ export default function WordQuiz(
     const known = word === card.word;
     setChosen(word);
     record(card, known);
-    speak(card.word);
     if (known) setTimeout(() => next(true), NEXT_AFTER_MS);
   }
 
@@ -56,7 +56,10 @@ export default function WordQuiz(
             <SpeakButton word={card.word} />
           </>
         ) : (
-          <span className="text-xl font-medium">{card.meaning}</span>
+          <>
+            <WordImage word={card.word} className="max-h-36" />
+            <span className="text-xl font-medium">{card.meaning}</span>
+          </>
         )}
       </div>
       <ul className="grid gap-3 sm:grid-cols-2">

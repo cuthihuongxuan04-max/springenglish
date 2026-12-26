@@ -2,7 +2,7 @@ import Link from "next/link";
 import PageShell from "@/components/page-shell";
 import { requireStudentClass, studentClassPath } from "@/lib/auth";
 import { todayInVietnam } from "@/lib/dates";
-import type { VocabSet } from "@/lib/vocab";
+import type { VocabSetSummary } from "@/lib/vocab";
 
 export default async function StudentVocabularyPage({
   searchParams,
@@ -13,10 +13,10 @@ export default async function StudentVocabularyPage({
   const [{ data: sets }, { count: due }, { count: saved }] = await Promise.all([
     supabase
       .from("vocab_sets")
-      .select("id, title, words")
+      .select("id, title, word_count")
       .eq("class_id", studentClass.id)
       .order("created_at", { ascending: false })
-      .overrideTypes<VocabSet[], { merge: false }>(),
+      .overrideTypes<VocabSetSummary[], { merge: false }>(),
     supabase
       .from("word_cards")
       .select("word", { count: "exact", head: true })
@@ -68,7 +68,7 @@ export default async function StudentVocabularyPage({
         <p className="text-sm text-foreground/70">Lớp chưa có bộ từ nào.</p>
       )}
       <ul className="grid gap-3 sm:grid-cols-2">
-        {sets?.map(({ id, title, words }) => (
+        {sets?.map(({ id, title, word_count }) => (
           <li key={id}>
             <Link
               href={`/student/vocabulary/${id}`}
@@ -76,7 +76,7 @@ export default async function StudentVocabularyPage({
             >
               <span className="min-w-0 break-words">{title}</span>
               <span className="shrink-0 text-sm font-normal">
-                {words.length} từ
+                {word_count} từ
               </span>
             </Link>
           </li>

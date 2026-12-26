@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import SpeakButton from "@/components/speak-button";
+import { WordImage, WordImageButton } from "@/components/word-images";
 import type { VocabWord } from "@/lib/vocab";
 
 export default function WordList({
@@ -25,6 +26,10 @@ export default function WordList({
               </span>
             )}
             <span className="block text-sm">{meaning}</span>
+            <span className="mt-1 flex flex-wrap items-center gap-2 text-xs empty:hidden">
+              <WordImage word={word} className="max-h-20" />
+              <WordImageButton word={word} />
+            </span>
           </span>
           {tools?.(word)}
         </li>

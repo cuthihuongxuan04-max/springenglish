@@ -3,6 +3,9 @@ import { lookUp } from "@/lib/dictionary";
 export type VocabWord = { word: string; ipa: string; meaning: string };
 export type VocabSet = { id: string; title: string; words: VocabWord[] };
 
+// Dòng trong danh sách bộ từ, chưa tải các từ
+export type VocabSetSummary = { id: string; title: string; word_count: number };
+
 export const MAX_WORDS = 200;
 
 // Tách loại từ đứng cuối: "abandon (v)" -> ["abandon", "(v)"]
@@ -62,12 +65,18 @@ export async function readVocab(text: string) {
   const lines = text
     .split("\n")
     .flatMap((line) => parseVocabLine(line.normalize("NFC")) ?? []);
-  for (const item of lines) {
+  // Tra cùng lúc, tra lần lượt thì danh sách dài phải chờ rất lâu
+  const entries = await Promise.all(
+    lines.map(({ word, ipa, meaning }) =>
+      ipa && meaning ? null : lookUp(word).catch(() => null),
+    ),
+  );
+  for (const [index, item] of lines.entries()) {
     const key = item.word.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
     if (!item.ipa || !item.meaning) {
-      const entry = await lookUp(item.word).catch(() => null);
+      const entry = entries[index];
       // Từ điển có thể trả về dạng gốc, phiên âm của dạng gốc thì không đúng cho từ này
       if (entry?.word === key) {
         item.ipa ||= entry.ipa;
@@ -94,16 +103,30 @@ export const formatVocab = (words: VocabWord[]) =>
     )
     .join("\n");
 
+// Ưu tiên giọng nằm sẵn trong máy. Giọng tải qua mạng của Chrome phải chờ mới phát.
+function pickVoice() {
+  const voices = speechSynthesis
+    .getVoices()
+    .filter(({ lang }) => /^en\b/.test(lang));
+  const british = (voice: SpeechSynthesisVoice) =>
+    voice.lang.replace("_", "-") === "en-GB";
+  return (
+    voices.find((voice) => voice.localService && british(voice)) ??
+    voices.find((voice) => voice.localService) ??
+    voices.find(british) ??
+    voices[0]
+  );
+}
+
 // Giọng đọc có sẵn trong máy của người dùng, không tốn tiền
 export function speak(text: string) {
   if (!("speechSynthesis" in window)) return;
-  speechSynthesis.cancel();
+  if (speechSynthesis.speaking || speechSynthesis.pending) {
+    speechSynthesis.cancel();
+  }
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = "en-GB";
-  const voices = speechSynthesis.getVoices();
-  const voice =
-    voices.find(({ lang }) => lang.replace("_", "-") === "en-GB") ??
-    voices.find(({ lang }) => lang.startsWith("en"));
+  const voice = pickVoice();
   if (voice) utterance.voice = voice;
   utterance.rate = 0.9;
   speechSynthesis.speak(utterance);

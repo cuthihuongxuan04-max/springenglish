@@ -1,5 +1,6 @@
 import PageShell from "@/components/page-shell";
 import StudyWords from "@/components/study-words";
+import { WordImages } from "@/components/word-images";
 import { requireStudentClass } from "@/lib/auth";
 import { todayInVietnam } from "@/lib/dates";
 import type { VocabWord } from "@/lib/vocab";
@@ -10,7 +11,7 @@ const MAX_PER_ROUND = 30;
 export default async function StudentReviewWordsPage({
   searchParams,
 }: PageProps<"/student/vocabulary/review">) {
-  const { supabase, studentClass } = await requireStudentClass(
+  const { supabase, userId, studentClass } = await requireStudentClass(
     (await searchParams).class,
   );
   const { data: words } = await supabase
@@ -40,7 +41,9 @@ export default async function StudentReviewWordsPage({
         <p className="text-foreground/70">Hôm nay không có từ nào cần ôn.</p>
       )}
       {words && words.length > 0 && (
-        <StudyWords words={words} backHref={listPath} />
+        <WordImages userId={userId} words={words}>
+          <StudyWords words={words} backHref={listPath} />
+        </WordImages>
       )}
     </PageShell>
   );
