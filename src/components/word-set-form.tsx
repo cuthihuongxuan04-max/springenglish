@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import {
   useContext,
   useRef,
@@ -9,68 +8,79 @@ import {
   type ClipboardEvent,
   type FormEvent,
 } from "react";
-import { saveWordSet } from "@/app/student/vocabulary/actions";
 import Field, { inputClass } from "@/components/field";
 import { ImageButton, ImagesContext, imageKey } from "@/components/word-images";
-import { lookUp } from "@/lib/dictionary";
+import { readSheet } from "@/lib/read-sheet";
 import {
   completeWords,
+  fillWord,
   MAX_WORDS,
-  parseVocabLine,
+  parseVocab,
+  parseVocabTable,
   type VocabSet,
   type VocabWord,
 } from "@/lib/vocab";
 
-// image: ảnh vừa chọn, bấm Lưu bộ từ mới gửi đi
-type Row = VocabWord & { key: number; image?: { file: File; url: string } };
+// file, url: ảnh vừa chọn, bấm lưu mới gửi đi
+export type WordRow = VocabWord & { key: number; file?: File; url?: string };
 
-// Học sinh tự tạo bộ từ: mỗi dòng một thẻ, bỏ trống nghĩa thì web tra giúp.
+export type SaveResult = { error?: string; success?: string };
+
+// Bảng nhập từ dùng chung cho giáo viên và học sinh: mỗi dòng một thẻ, bỏ trống nghĩa thì web tra giúp.
 // Phải nằm trong WordImages để chọn được ảnh.
 export default function WordSetForm({
-  classId,
   set,
+  sharedImages = false,
+  saveLabel,
+  saveImage,
+  removeImage,
+  save,
 }: {
-  classId: string;
   set?: VocabSet;
+  // true: ảnh đi theo bộ từ cho cả lớp. false: ảnh của riêng học sinh, đi theo từ.
+  sharedImages?: boolean;
+  saveLabel: string;
+  // Trả về đường dẫn nếu ảnh đi theo bộ từ
+  saveImage: (word: string, file: File) => Promise<string | void>;
+  removeImage?: (word: string) => Promise<void>;
+  save: (title: string, words: VocabWord[]) => Promise<SaveResult>;
 }) {
-  const router = useRouter();
   const images = useContext(ImagesContext)!;
   const nextKey = useRef(1000);
   const [title, setTitle] = useState(set?.title ?? "");
-  const [rows, setRows] = useState<Row[]>(() =>
-    (set?.words ?? Array.from({ length: 4 }, () => empty)).map((word, key) => ({
-      ...word,
-      key,
-    })),
+  const [rows, setRows] = useState<WordRow[]>(() =>
+    (set?.words ?? blankWords()).map((word, key) => ({ ...word, key })),
   );
   const [problems, setProblems] = useState<string[]>([]);
+  const [message, setMessage] = useState("");
+  const [reading, setReading] = useState(false);
   const [pending, startTransition] = useTransition();
 
-  const change = (key: number, next: Partial<Row>) =>
+  const change = (key: number, next: Partial<WordRow>) =>
     setRows((current) =>
       current.map((row) => (row.key === key ? { ...row, ...next } : row)),
     );
-  const withKeys = (words: VocabWord[]): Row[] =>
+  const withKeys = (words: VocabWord[]): WordRow[] =>
     words.map((word) => ({ ...word, key: nextKey.current++ }));
 
-  // Gõ xong từ thì điền sẵn nghĩa, em sửa lại được
-  async function suggest({ key, word, meaning }: Row) {
-    const typed = word.trim().toLowerCase();
-    if (!typed || meaning.trim()) return;
-    const entry = await lookUp(typed).catch(() => null);
-    if (entry?.word !== typed) return;
+  // Điền sẵn nghĩa cho các dòng còn trống, sửa lại được
+  async function suggest(added: WordRow[]) {
+    const filled = new Map(
+      (
+        await Promise.all(
+          added
+            .filter(({ word, meaning }) => word.trim() && !meaning.trim())
+            .map((row) => fillWord({ ...row, meaning: "" })),
+        )
+      ).map((row) => [row.key, row]),
+    );
     setRows((current) =>
-      current.map((row) =>
-        row.key === key &&
-        row.word.trim().toLowerCase() === typed &&
-        !row.meaning.trim()
-          ? {
-              ...row,
-              ipa: entry.ipa,
-              meaning: entry.meanings.join("; ").slice(0, 500),
-            }
-          : row,
-      ),
+      current.map((row) => {
+        const found = filled.get(row.key);
+        return found?.meaning && found.word === row.word && !row.meaning.trim()
+          ? { ...row, ipa: found.ipa, meaning: found.meaning }
+          : row;
+      }),
     );
   }
 
@@ -79,10 +89,7 @@ export default function WordSetForm({
     const text = event.clipboardData.getData("text/plain").trim();
     if (!/[\n\t]/.test(text)) return;
     event.preventDefault();
-    const words = text
-      .split("\n")
-      .flatMap((line) => parseVocabLine(line.normalize("NFC")) ?? []);
-    const added = withKeys(words);
+    const added = withKeys(parseVocab(text));
     setRows((current) =>
       current.flatMap((row) =>
         row.key !== key
@@ -92,18 +99,66 @@ export default function WordSetForm({
             : added,
       ),
     );
+    suggest(added);
+  }
+
+  async function importFile(file: File) {
+    setProblems([]);
+    setMessage("");
+    setReading(true);
+    try {
+      const read = parseVocabTable(await readSheet(file));
+      if (read.length === 0) {
+        setProblems([
+          "Không thấy từ nào trong file. Điền từ vào cột Từ tiếng Anh nhé.",
+        ]);
+        return;
+      }
+      const kept = rows.filter(({ word, meaning }) => word || meaning);
+      const seen = new Set(kept.map(({ word }) => imageKey(word)));
+      const fresh = read.filter(({ word }) => {
+        const key = imageKey(word);
+        if (key && seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+      const added = withKeys(
+        fresh.slice(0, Math.max(0, MAX_WORDS - kept.length)),
+      );
+      setRows([...kept, ...added]);
+      await suggest(added);
+      setMessage(
+        [
+          `Đã điền ${added.length} từ trong file. Xem lại rồi bấm ${saveLabel} nhé.`,
+          read.length > fresh.length &&
+            `Bỏ qua ${read.length - fresh.length} từ bị trùng.`,
+          fresh.length > added.length &&
+            `Một bộ có tối đa ${MAX_WORDS} từ nên còn ${fresh.length - added.length} từ chưa vào.`,
+        ]
+          .filter(Boolean)
+          .join(" "),
+      );
+    } catch {
+      setProblems([
+        "Không đọc được file này. Hãy lưu file dạng .xlsx rồi thử lại.",
+      ]);
+    } finally {
+      setReading(false);
+    }
   }
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setProblems([]);
+    setMessage("");
     startTransition(async () => {
       try {
         const filled = rows
-          .map(({ word, ipa, meaning }) => ({
-            word: word.normalize("NFC").replace(/\s+/g, " ").trim(),
+          .map(({ word, ipa, meaning, image }) => ({
+            word: tidy(word),
             ipa,
             meaning: meaning.normalize("NFC").trim(),
+            ...(image && { image }),
           }))
           .filter(({ word, meaning }) => word || meaning);
         const { words, problems } = await completeWords(
@@ -113,28 +168,44 @@ export default function WordSetForm({
           if (!word)
             problems.push(`Nghĩa "${meaning.slice(0, 30)}" chưa có từ`);
         }
-        if (filled.length === 0) problems.push("Em thêm ít nhất một từ nhé");
+        if (filled.length === 0) problems.push("Thêm ít nhất một từ nhé");
         if (problems.length > 0) return setProblems(problems);
-        // Gửi ảnh trước, ảnh nào hỏng thì em còn ở đây để chọn lại
+
+        // Gửi ảnh trước, ảnh nào hỏng thì vẫn còn ở đây để chọn lại
+        const paths = new Map<string, string>();
         const failed = await Promise.all(
-          rows.map(async ({ key, word, image }) => {
-            if (!word.trim() || !image) return [];
+          rows.map(async ({ key, word, file }) => {
+            if (!word.trim() || !file) return [];
             try {
-              await images.change(word, image.file);
-              change(key, { image: undefined });
+              const path = await saveImage(tidy(word), file);
+              if (path) {
+                paths.set(imageKey(tidy(word)), path);
+                change(key, { file: undefined, image: path });
+              } else change(key, { file: undefined, url: undefined });
               return [];
             } catch {
-              return [`Chưa lưu được ảnh của "${word}", em thử lại nhé`];
+              return [`Chưa lưu được ảnh của "${word}", thử lại nhé`];
             }
           }),
         );
         if (failed.flat().length > 0) return setProblems(failed.flat());
-        const result = await saveWordSet({ id: set?.id ?? null, title, words });
-        if (result.id) {
-          router.push(`/student/vocabulary/mine/${result.id}?class=${classId}`);
-        } else setProblems([result.error ?? "Không lưu được bộ từ"]);
+
+        const result = await save(
+          title,
+          words.map((item) => {
+            const path = paths.get(imageKey(item.word));
+            return path ? { ...item, image: path } : item;
+          }),
+        );
+        if (result.error) return setProblems([result.error]);
+        if (!result.success) return;
+        setMessage(result.success);
+        if (!set) {
+          setTitle("");
+          setRows(withKeys(blankWords()));
+        }
       } catch {
-        setProblems(["Có lỗi xảy ra, em thử lại nhé"]);
+        setProblems(["Có lỗi xảy ra, thử lại nhé"]);
       }
     });
   }
@@ -151,8 +222,31 @@ export default function WordSetForm({
           className={inputClass}
         />
       </Field>
+      <div className="flex flex-wrap items-center gap-3 text-sm font-medium">
+        <a
+          href="/mau-bo-tu.xlsx"
+          download="Mau bo tu.xlsx"
+          className="rounded-full border border-accent-dark/30 px-5 py-3 text-accent-dark hover:bg-accent-dark/5"
+        >
+          Tải file mẫu
+        </a>
+        <label className="cursor-pointer rounded-full border border-accent-dark/30 px-5 py-3 text-accent-dark hover:bg-accent-dark/5 has-focus-visible:outline-2">
+          {reading ? "Đang đọc file..." : "Nhập từ file"}
+          <input
+            type="file"
+            accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
+            disabled={reading || pending}
+            className="sr-only"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (file) importFile(file);
+            }}
+          />
+        </label>
+      </div>
       <p className="text-sm text-foreground/70">
-        Để trống nghĩa thì web tra giúp. Em cũng dán được cả danh sách vào ô từ.
+        Để trống nghĩa thì web tra giúp. Dán cả danh sách vào ô từ cũng được.
       </p>
       <ul className="flex flex-col gap-3">
         {rows.map((row, index) => (
@@ -166,7 +260,7 @@ export default function WordSetForm({
                 // Đổi từ thì phiên âm cũ không còn đúng
                 change(row.key, { word: event.target.value, ipa: "" })
               }
-              onBlur={() => suggest(row)}
+              onBlur={() => suggest([row])}
               onPaste={(event) => handlePaste(event, row.key)}
               maxLength={100}
               lang="en"
@@ -189,13 +283,23 @@ export default function WordSetForm({
             />
             <ImageButton
               word={row.word.trim()}
-              url={row.image?.url ?? images.urls[imageKey(row.word)]}
+              url={
+                row.url ??
+                images.urls[
+                  sharedImages ? (row.image ?? "") : imageKey(row.word)
+                ]
+              }
               onChange={async (file) => {
                 if (file) {
-                  const image = { file, url: URL.createObjectURL(file) };
-                  change(row.key, { image });
-                } else if (row.image) change(row.key, { image: undefined });
-                else await images.change(row.word);
+                  change(row.key, { file, url: URL.createObjectURL(file) });
+                  return;
+                }
+                if (!row.file) await removeImage?.(row.word);
+                change(row.key, {
+                  file: undefined,
+                  url: undefined,
+                  image: undefined,
+                });
               }}
             />
             <button
@@ -206,7 +310,7 @@ export default function WordSetForm({
                   current.filter(({ key }) => key !== row.key),
                 )
               }
-              className="size-11 rounded-full text-xl max-sm:col-start-2 max-sm:row-start-1 text-foreground/60 hover:bg-card hover:text-red-600"
+              className="size-11 rounded-full text-xl text-foreground/60 hover:bg-card hover:text-red-600 max-sm:col-start-2 max-sm:row-start-1"
             >
               ×
             </button>
@@ -220,6 +324,9 @@ export default function WordSetForm({
           ))}
         </ul>
       )}
+      <p aria-live="polite" className="text-sm text-accent-dark empty:-mt-5">
+        {message}
+      </p>
       <div className="flex flex-wrap gap-3 text-sm font-medium">
         <button
           type="button"
@@ -233,10 +340,10 @@ export default function WordSetForm({
         </button>
         <button
           type="submit"
-          disabled={pending}
+          disabled={pending || reading}
           className="rounded-full bg-accent-dark px-7 py-3 text-white disabled:opacity-60"
         >
-          {pending ? "Đang lưu..." : "Lưu bộ từ"}
+          {pending ? "Đang lưu..." : saveLabel}
         </button>
       </div>
     </form>
@@ -244,3 +351,6 @@ export default function WordSetForm({
 }
 
 const empty: VocabWord = { word: "", ipa: "", meaning: "" };
+const blankWords = () => Array.from({ length: 4 }, () => empty);
+const tidy = (word: string) =>
+  word.normalize("NFC").replace(/\s+/g, " ").trim();

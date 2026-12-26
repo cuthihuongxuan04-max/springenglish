@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import PictureLibrary from "@/components/picture-library";
+import { HOMEWORK_BUCKET } from "@/lib/homework";
 import { createClient } from "@/lib/supabase/client";
 import { shrinkImage } from "@/lib/upload-homework";
 
@@ -18,52 +19,86 @@ const URL_SECONDS = 3 * 60 * 60;
 export const imageKey = (word: string) => word.trim().toLowerCase();
 
 type Images = {
+  // Ảnh em tự chọn đè lên ảnh giáo viên chọn. Ảnh giáo viên tìm được bằng cả đường dẫn của nó.
   urls: Record<string, string>;
+  own: Record<string, string>;
   // Ảnh đã qua prepare(). Bỏ trống file là gỡ ảnh.
   change: (word: string, file?: File) => Promise<void>;
 };
 export const ImagesContext = createContext<Images | null>(null);
 
-// Ảnh em tự chèn cho các từ bên trong. Tải sau khi trang đã hiện để không phải chờ.
+type Client = ReturnType<typeof createClient>;
+
+async function signImages(
+  supabase: Client,
+  bucket: string,
+  images: { word: string; path: string }[],
+) {
+  if (images.length === 0) return {};
+  const { data } = await supabase.storage.from(bucket).createSignedUrls(
+    images.map(({ path }) => path),
+    URL_SECONDS,
+  );
+  return Object.fromEntries(
+    images.flatMap(({ word, path }, index) => {
+      const url = data?.[index]?.signedUrl;
+      return url
+        ? [
+            [imageKey(word), url],
+            [path, url],
+          ]
+        : [];
+    }),
+  );
+}
+
+async function loadOwn(supabase: Client, words: { word: string }[]) {
+  const { data } = await supabase.from("word_images").select("word, path");
+  const shown = new Set(words.map(({ word }) => imageKey(word)));
+  return signImages(
+    supabase,
+    BUCKET,
+    data?.filter(({ word }) => shown.has(word)) ?? [],
+  );
+}
+
+// Ảnh cho các từ bên trong: ảnh giáo viên chọn cho cả lớp và ảnh em tự chọn.
+// Tải sau khi trang đã hiện để không phải chờ.
 export function WordImages({
   userId,
   words,
   children,
 }: {
-  userId: string;
-  words: { word: string }[];
+  // Mã học sinh. Trang của giáo viên thì bỏ trống.
+  userId?: string;
+  words: { word: string; image?: string }[];
   children: ReactNode;
 }) {
-  const [urls, setUrls] = useState<Record<string, string>>({});
+  const [shared, setShared] = useState<Record<string, string>>({});
+  const [own, setOwn] = useState<Record<string, string>>({});
 
   useEffect(() => {
     let left = false;
-    async function load() {
-      const supabase = createClient();
-      const { data } = await supabase.from("word_images").select("word, path");
-      const shown = new Set(words.map(({ word }) => imageKey(word)));
-      const images = data?.filter(({ word }) => shown.has(word)) ?? [];
-      if (images.length === 0) return;
-      const { data: signed } = await supabase.storage
-        .from(BUCKET)
-        .createSignedUrls(
-          images.map(({ path }) => path),
-          URL_SECONDS,
-        );
-      if (left || !signed) return;
-      const loaded = Object.fromEntries(
-        images.flatMap(({ word }, index) =>
-          signed[index]?.signedUrl ? [[word, signed[index].signedUrl]] : [],
-        ),
-      );
-      // Ảnh em vừa chèn trong lúc chờ thì giữ
-      setUrls((before) => ({ ...loaded, ...before }));
+    const supabase = createClient();
+    signImages(
+      supabase,
+      HOMEWORK_BUCKET,
+      words.flatMap(({ word, image }) =>
+        image ? [{ word, path: image }] : [],
+      ),
+    )
+      .then((urls) => !left && setShared(urls))
+      .catch(() => {});
+    if (userId) {
+      loadOwn(supabase, words)
+        // Ảnh em vừa chèn trong lúc chờ thì giữ
+        .then((urls) => !left && setOwn((before) => ({ ...urls, ...before })))
+        .catch(() => {});
     }
-    load().catch(() => {});
     return () => {
       left = true;
     };
-  }, [words]);
+  }, [userId, words]);
 
   async function change(word: string, file?: File) {
     const supabase = createClient();
@@ -82,7 +117,7 @@ export function WordImages({
       if (path) await bucket.remove([path]);
       throw error;
     }
-    setUrls((before) => {
+    setOwn((before) => {
       const next = { ...before };
       if (file) next[imageKey(word)] = URL.createObjectURL(file);
       else delete next[imageKey(word)];
@@ -91,7 +126,11 @@ export function WordImages({
     if (oldPath) await bucket.remove([oldPath]).catch(() => {});
   }
 
-  return <ImagesContext value={{ urls, change }}>{children}</ImagesContext>;
+  return (
+    <ImagesContext value={{ urls: { ...shared, ...own }, own, change }}>
+      {children}
+    </ImagesContext>
+  );
 }
 
 export function WordImage({
@@ -123,10 +162,12 @@ async function prepare(file: File) {
 export function ImageButton({
   word,
   url,
+  removable = Boolean(url),
   onChange,
 }: {
   word: string;
   url?: string;
+  removable?: boolean;
   onChange: (file?: File) => Promise<void>;
 }) {
   const [choosing, setChoosing] = useState(false);
@@ -162,7 +203,7 @@ export function ImageButton({
         <PictureLibrary
           word={word}
           onPick={async (file) => onChange(await prepare(file))}
-          onRemove={url ? () => onChange() : undefined}
+          onRemove={removable ? () => onChange() : undefined}
           onClose={() => setChoosing(false)}
         />
       )}
@@ -178,6 +219,8 @@ export function WordImageButton({ word }: { word: string }) {
     <ImageButton
       word={word}
       url={images.urls[imageKey(word)]}
+      // Ảnh của giáo viên thì em đổi được cho riêng mình, không bỏ được
+      removable={imageKey(word) in images.own}
       onChange={(file) => images.change(word, file)}
     />
   );

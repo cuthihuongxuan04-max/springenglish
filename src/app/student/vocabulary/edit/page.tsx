@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
+import OwnSetForm from "@/components/own-set-form";
 import PageShell from "@/components/page-shell";
 import { WordImages } from "@/components/word-images";
-import WordSetForm from "@/components/word-set-form";
 import { requireStudentClass } from "@/lib/auth";
 import type { VocabSet } from "@/lib/vocab";
 
@@ -29,7 +29,7 @@ export default async function StudentWordSetEditPage({
       studentClass={studentClass}
     >
       <WordImages userId={userId} words={set.words}>
-        <WordSetForm classId={studentClass.id} set={set} />
+        <OwnSetForm classId={studentClass.id} set={set} />
       </WordImages>
     </PageShell>
   );

@@ -6,7 +6,7 @@ import { inputClass } from "@/components/field";
 
 type Picture = { id: number; alt: string; url: string };
 
-// Bảng ảnh gợi ý cho một từ. Em chọn một ảnh, tìm bằng từ khác, hoặc lấy ảnh trong máy.
+// Bảng ảnh gợi ý cho một từ. Chọn một ảnh, tìm bằng từ khác, hoặc lấy ảnh trong máy.
 export default function PictureLibrary({
   word,
   onPick,
@@ -120,19 +120,19 @@ export default function PictureLibrary({
       </form>
       {failed && (
         <p role="alert" className="mb-3 text-red-600">
-          Không lưu được, em thử lại hoặc chọn ảnh khác nhé.
+          Không lưu được, thử lại hoặc chọn ảnh khác nhé.
         </p>
       )}
       <div aria-live="polite">
         {loading && <p className="text-foreground/70">Đang tìm ảnh...</p>}
         {!loading && !pictures && (
-          <p className="text-red-600">Không tìm được ảnh, em thử lại nhé.</p>
+          <p className="text-red-600">Không tìm được ảnh, thử lại nhé.</p>
         )}
         {pictures?.length === 0 && (
           <p className="text-foreground/70">
             {search.text
-              ? "Không có ảnh cho từ này. Em thử tìm bằng từ khác."
-              : "Em gõ một từ tiếng Anh để tìm ảnh."}
+              ? "Không có ảnh cho từ này. Thử tìm bằng từ khác nhé."
+              : "Gõ một từ tiếng Anh để tìm ảnh."}
           </p>
         )}
       </div>

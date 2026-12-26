@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { WordImages } from "@/components/word-images";
 import WordList from "@/components/word-list";
 import { createClient } from "@/lib/supabase/client";
 import type { VocabWord } from "@/lib/vocab";
@@ -41,9 +42,15 @@ export default function WordDetails({
         {label}
       </summary>
       <div className="mt-3">
-        {opened && loaded && (
-          <WordList words={loaded} pickImages={pickImages} />
-        )}
+        {opened &&
+          loaded &&
+          (setId ? (
+            <WordImages words={loaded}>
+              <WordList words={loaded} />
+            </WordImages>
+          ) : (
+            <WordList words={loaded} pickImages={pickImages} />
+          ))}
         {opened && !loaded && (
           <p className="text-sm text-foreground/70">
             {failed

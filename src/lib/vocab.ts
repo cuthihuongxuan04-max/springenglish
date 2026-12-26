@@ -1,6 +1,12 @@
 import { lookUp } from "@/lib/dictionary";
 
-export type VocabWord = { word: string; ipa: string; meaning: string };
+// image: ảnh giáo viên chọn cho cả lớp, là đường dẫn trong kho file bài tập
+export type VocabWord = {
+  word: string;
+  ipa: string;
+  meaning: string;
+  image?: string;
+};
 export type VocabSet = { id: string; title: string; words: VocabWord[] };
 
 // Dòng trong danh sách bộ từ, chưa tải các từ
@@ -105,37 +111,89 @@ function splitWord(text: string): [string, string] {
     : [text, ""];
 }
 
-export const readVocab = (text: string) =>
-  completeWords(
-    text
-      .split("\n")
-      .flatMap((line) => parseVocabLine(line.normalize("NFC")) ?? []),
+export const parseVocab = (text: string) =>
+  text
+    .split("\n")
+    .flatMap((line) => parseVocabLine(line.normalize("NFC")) ?? []);
+
+const COLUMNS = {
+  word: /^(từ|từ (tiếng anh|vựng|mới)|tiếng anh|(new )?words?|terms?|vocabulary|english)$/i,
+  kind: /^(loại từ|từ loại|type|part of speech)$/i,
+  ipa: /^(phiên âm|ipa|pronunciation)$/i,
+  meaning:
+    /^(nghĩa|nghĩa tiếng việt|tiếng việt|meanings?|definitions?|vietnamese)$/i,
+};
+
+// Bảng đọc từ file .xlsx, .csv. Có dòng tên cột như file mẫu thì lấy đúng các cột đó,
+// không có thì hiểu từng dòng giống như dán danh sách.
+export function parseVocabTable(table: string[][]): VocabWord[] {
+  const rows = table.map((row) =>
+    row.map((cell) => clean(cell.normalize("NFC"))),
   );
+  const find = (row: string[], name: keyof typeof COLUMNS) =>
+    row.findIndex((cell) => COLUMNS[name].test(cell));
+  const top = rows.findIndex(
+    (row) => find(row, "word") >= 0 && find(row, "meaning") >= 0,
+  );
+  if (top < 0) {
+    return rows.flatMap((row) => parseVocabLine(row.join("\t")) ?? []);
+  }
+  const at = {
+    word: find(rows[top], "word"),
+    kind: find(rows[top], "kind"),
+    ipa: find(rows[top], "ipa"),
+    meaning: find(rows[top], "meaning"),
+  };
+  return rows.slice(top + 1).flatMap((row) => {
+    const word = row[at.word] ?? "";
+    const meaning = row[at.meaning] ?? "";
+    if (!word) return meaning ? [{ word, ipa: "", meaning }] : [];
+    // Từ là con số thì đừng hiểu nhầm thành số thứ tự
+    const parsed = /^\d+$/.test(word)
+      ? { word, ipa: "", meaning }
+      : parseVocabLine(meaning ? `${word}\t${meaning}` : word);
+    if (!parsed) return [];
+    const kind = shortKind.get(
+      (row[at.kind] ?? "").replace(/^\(|\)$|\.$/g, "").toLowerCase(),
+    );
+    const ipa = (row[at.ipa] ?? "").replace(/^[/[]|[/\]]$/g, "");
+    return [
+      {
+        ...parsed,
+        ipa: ipa || parsed.ipa,
+        meaning:
+          kind && parsed.meaning && !parsed.meaning.startsWith("(")
+            ? `(${kind}) ${parsed.meaning}`
+            : parsed.meaning,
+      },
+    ];
+  });
+}
 
 // Thiếu nghĩa hoặc phiên âm thì lấy từ từ điển của web
+export async function fillWord<T extends VocabWord>(item: T): Promise<T> {
+  if (item.ipa && item.meaning) return item;
+  const entry = await lookUp(item.word).catch(() => null);
+  // Từ điển có thể trả về dạng gốc, phiên âm của dạng gốc thì không đúng cho từ này
+  if (!entry || entry.word !== item.word.trim().toLowerCase()) return item;
+  return {
+    ...item,
+    ipa: item.ipa || entry.ipa,
+    meaning: item.meaning || entry.meanings.join("; ").slice(0, 500),
+  };
+}
+
+// Điền chỗ thiếu, bỏ từ trùng và báo các từ chưa ổn
 export async function completeWords(items: VocabWord[]) {
   const words: VocabWord[] = [];
   const problems: string[] = [];
   const seen = new Set<string>();
   // Tra cùng lúc, tra lần lượt thì danh sách dài phải chờ rất lâu
-  const entries = await Promise.all(
-    items.map(({ word, ipa, meaning }) =>
-      ipa && meaning ? null : lookUp(word).catch(() => null),
-    ),
-  );
-  for (const [index, given] of items.entries()) {
-    const item = { ...given };
+  for (const filled of await Promise.all(items.map(fillWord))) {
+    const item = { ...filled };
     const key = item.word.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
-    if (!item.ipa || !item.meaning) {
-      const entry = entries[index];
-      // Từ điển có thể trả về dạng gốc, phiên âm của dạng gốc thì không đúng cho từ này
-      if (entry?.word === key) {
-        item.ipa ||= entry.ipa;
-        item.meaning ||= entry.meanings.join("; ").slice(0, 500);
-      }
-    }
     item.meaning = shortenKinds(item.meaning);
     if (!item.meaning) problems.push(`"${item.word}" chưa có nghĩa`);
     else if (item.word.length > 100) {
@@ -149,13 +207,6 @@ export async function completeWords(items: VocabWord[]) {
   }
   return { words, problems };
 }
-
-export const formatVocab = (words: VocabWord[]) =>
-  words
-    .map(({ word, ipa, meaning }) =>
-      ipa ? `${word} /${ipa}/ ${meaning}` : `${word}: ${meaning}`,
-    )
-    .join("\n");
 
 // Ưu tiên giọng nằm sẵn trong máy. Giọng tải qua mạng của Chrome phải chờ mới phát.
 function pickVoice() {

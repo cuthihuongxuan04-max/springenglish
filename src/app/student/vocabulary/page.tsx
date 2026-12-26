@@ -1,10 +1,12 @@
 import Link from "next/link";
+import OwnSetForm from "@/components/own-set-form";
 import PageShell from "@/components/page-shell";
 import { WordImages } from "@/components/word-images";
-import WordSetForm from "@/components/word-set-form";
 import { requireStudentClass, studentClassPath } from "@/lib/auth";
 import { todayInVietnam } from "@/lib/dates";
 import type { VocabSetSummary } from "@/lib/vocab";
+
+const noWords: never[] = [];
 
 export default async function StudentVocabularyPage({
   searchParams,
@@ -78,8 +80,8 @@ export default async function StudentVocabularyPage({
           Tạo bộ từ
         </summary>
         <div className="mt-4">
-          <WordImages userId={userId} words={[]}>
-            <WordSetForm classId={studentClass.id} />
+          <WordImages userId={userId} words={noWords}>
+            <OwnSetForm classId={studentClass.id} />
           </WordImages>
         </div>
       </details>
