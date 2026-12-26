@@ -1121,8 +1121,145 @@ create policy "Staff can view ai grades"
     where s.id = submission_id and public.is_assignment_staff(s.assignment_id)
   ));
 
+-- ===== Thông báo chung và tài liệu của lớp =====
+create table if not exists public.announcements (
+  id uuid primary key default gen_random_uuid(),
+  class_id uuid not null references public.classes(id) on delete cascade,
+  content text not null check (char_length(content) between 1 and 3000),
+  created_at timestamptz not null default now()
+);
+create index if not exists announcements_class_id_idx
+  on public.announcements (class_id, created_at desc);
+
+-- Mỗi tài liệu có file, hoặc link (Google Drive, YouTube...), hoặc cả hai
+create table if not exists public.class_documents (
+  id uuid primary key default gen_random_uuid(),
+  class_id uuid not null references public.classes(id) on delete cascade,
+  title text not null check (char_length(title) between 1 and 200),
+  link text check (char_length(link) <= 2000 and link ~ '^https?://[^[:space:]]+$'),
+  files jsonb not null default '[]',
+  created_at timestamptz not null default now()
+);
+create index if not exists class_documents_class_id_idx
+  on public.class_documents (class_id, created_at desc);
+
+create or replace function public.create_announcement(p_class_id uuid, p_content text)
+returns uuid
+language plpgsql
+security definer set search_path = ''
+as $$
+declare
+  new_id uuid;
+begin
+  if not public.is_class_staff(p_class_id) then
+    raise exception 'NOT_CLASS_STAFF';
+  end if;
+  insert into public.announcements (class_id, content)
+  values (p_class_id, trim(p_content)) returning id into new_id;
+
+  insert into public.notifications (user_id, class_id, kind, message, path)
+  select student_id, class_id, 'announcement',
+    'Thông báo: ' || left(regexp_replace(trim(p_content), '\s+', ' ', 'g'), 150)
+      || case when char_length(trim(p_content)) > 150 then '...' else '' end,
+    '/student/news?class=' || class_id || '#' || new_id
+  from public.class_members where class_id = p_class_id;
+  return new_id;
+end;
+$$;
+
+create or replace function public.delete_announcement(p_id uuid)
+returns void
+language plpgsql
+security definer set search_path = ''
+as $$
+declare
+  target_class uuid;
+begin
+  delete from public.announcements
+  where id = p_id and public.is_class_staff(class_id)
+  returning class_id into target_class;
+  if not found then
+    raise exception 'NOT_CLASS_STAFF';
+  end if;
+  delete from public.notifications
+  where path = '/student/news?class=' || target_class || '#' || p_id;
+end;
+$$;
+
+create or replace function public.create_document(
+  p_class_id uuid, p_title text, p_link text, p_files jsonb
+)
+returns uuid
+language plpgsql
+security definer set search_path = ''
+as $$
+declare
+  new_id uuid;
+  clean_link constant text := nullif(trim(p_link), '');
+begin
+  if not public.is_class_staff(p_class_id) then
+    raise exception 'NOT_CLASS_STAFF';
+  end if;
+  perform private.check_files(p_files, p_class_id || '/document/');
+  if clean_link is null and jsonb_array_length(p_files) = 0 then
+    raise exception 'EMPTY_DOCUMENT';
+  end if;
+  insert into public.class_documents (class_id, title, link, files)
+  values (p_class_id, trim(p_title), clean_link, p_files) returning id into new_id;
+
+  insert into public.notifications (user_id, class_id, kind, message, path)
+  select student_id, class_id, 'new', 'Tài liệu mới: ' || trim(p_title),
+    '/student/documents?class=' || class_id || '#' || new_id
+  from public.class_members where class_id = p_class_id;
+  return new_id;
+end;
+$$;
+
+create or replace function public.delete_document(p_id uuid)
+returns void
+language plpgsql
+security definer set search_path = ''
+as $$
+declare
+  target_class uuid;
+begin
+  delete from public.class_documents
+  where id = p_id and public.is_class_staff(class_id)
+  returning class_id into target_class;
+  if not found then
+    raise exception 'NOT_CLASS_STAFF';
+  end if;
+  delete from public.notifications
+  where path = '/student/documents?class=' || target_class || '#' || p_id;
+end;
+$$;
+
+alter table public.announcements enable row level security;
+alter table public.class_documents enable row level security;
+revoke all on public.announcements, public.class_documents from anon, authenticated;
+grant select on public.announcements, public.class_documents to authenticated;
+
+drop policy if exists "Announcements: class" on public.announcements;
+create policy "Announcements: class"
+  on public.announcements for select to authenticated
+  using (public.is_class_staff(class_id) or public.is_class_member(class_id));
+drop policy if exists "Documents: class" on public.class_documents;
+create policy "Documents: class"
+  on public.class_documents for select to authenticated
+  using (public.is_class_staff(class_id) or public.is_class_member(class_id));
+
+revoke execute on function
+  public.create_announcement(uuid, text), public.delete_announcement(uuid),
+  public.create_document(uuid, text, text, jsonb), public.delete_document(uuid)
+from public, anon;
+grant execute on function
+  public.create_announcement(uuid, text), public.delete_announcement(uuid),
+  public.create_document(uuid, text, text, jsonb), public.delete_document(uuid)
+to authenticated;
+
 -- ===== Kho file bài tập (riêng tư) =====
 -- File của giáo viên:  <lớp>/assignment/<tên>
+-- Tài liệu của lớp:    <lớp>/document/<tên>
 -- File của học sinh:   <lớp>/submission/<học sinh>/<tên>
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('homework', 'homework', false, 52428800, array[
@@ -1147,7 +1284,10 @@ as $$
     select 1 from public.classes c
     where c.id::text = split_part(path, '/', 1)
       and (
-        (split_part(path, '/', 2) = 'assignment' and public.is_class_staff(c.id))
+        (
+          split_part(path, '/', 2) in ('assignment', 'document')
+          and public.is_class_staff(c.id)
+        )
         or (
           split_part(path, '/', 2) = 'submission'
           and split_part(path, '/', 3) = auth.uid()::text
@@ -1167,7 +1307,10 @@ as $$
     where c.id::text = split_part(path, '/', 1)
       and (
         public.is_class_staff(c.id)
-        or (split_part(path, '/', 2) = 'assignment' and public.is_class_member(c.id))
+        or (
+          split_part(path, '/', 2) in ('assignment', 'document')
+          and public.is_class_member(c.id)
+        )
       )
   );
 $$;
@@ -2201,6 +2344,9 @@ as $$
   ) or exists (
     select 1 from public.lessons
     where sentences @> jsonb_build_array(jsonb_build_object('image', path))
+  ) or exists (
+    select 1 from public.class_documents
+    where files @> jsonb_build_array(jsonb_build_object('path', path))
   );
 $$;
 
@@ -3706,12 +3852,15 @@ create table if not exists public.notifications (
   user_id uuid not null references public.profiles(id) on delete cascade,
   class_id uuid not null references public.classes(id) on delete cascade,
   -- redo và warning là việc em cần làm, hiện chữ đỏ
-  kind text not null check (kind in ('new', 'feedback', 'redo', 'warning')),
+  kind text not null,
   message text not null,
   path text not null,
   created_at timestamptz not null default now(),
   read_at timestamptz
 );
+alter table public.notifications drop constraint if exists notifications_kind_check;
+alter table public.notifications add constraint notifications_kind_check
+  check (kind in ('new', 'feedback', 'redo', 'warning', 'announcement'));
 create index if not exists notifications_user_id_idx
   on public.notifications (user_id, created_at desc);
 create index if not exists notifications_path_idx on public.notifications (path);
@@ -3939,4 +4088,268 @@ revoke execute on function
 from public, anon;
 grant execute on function
   public.set_review_due(text, uuid, timestamptz), public.review_reminders()
+to authenticated;
+
+-- ===== Thẻ từ vựng của lớp =====
+-- words: [{"word": "polite", "ipa": "pəˈlaɪt", "meaning": "lịch sự"}], ipa có thể trống
+create table if not exists public.vocab_sets (
+  id uuid primary key default gen_random_uuid(),
+  class_id uuid not null references public.classes(id) on delete cascade,
+  title text not null check (char_length(title) between 1 and 200),
+  words jsonb not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists vocab_sets_class_id_idx
+  on public.vocab_sets (class_id, created_at desc);
+
+-- Thẻ riêng của từng học sinh: từ em đã ôn trong bộ của lớp, và từ em tự lưu vào sổ (saved).
+-- box: số lần nhớ liên tiếp, càng cao thì càng lâu mới phải ôn lại.
+create table if not exists public.word_cards (
+  student_id uuid not null references public.profiles(id) on delete cascade,
+  word text not null check (char_length(word) between 1 and 100),
+  ipa text not null default '' check (char_length(ipa) <= 100),
+  meaning text not null check (char_length(meaning) between 1 and 500),
+  saved boolean not null default false,
+  box smallint not null default 0 check (box between 0 and 6),
+  due_on date not null,
+  created_at timestamptz not null default now(),
+  primary key (student_id, word)
+);
+create index if not exists word_cards_due_idx on public.word_cards (student_id, due_on);
+
+-- Bỏ trống p_id là tạo bộ mới
+create or replace function public.save_vocab_set(
+  p_id uuid, p_class_id uuid, p_title text, p_words jsonb
+)
+returns uuid
+language plpgsql
+security definer set search_path = ''
+as $$
+declare
+  target_id uuid := p_id;
+begin
+  if not public.is_class_staff(p_class_id) then
+    raise exception 'NOT_CLASS_STAFF';
+  end if;
+  if jsonb_typeof(p_words) is distinct from 'array' then
+    raise exception 'INVALID_WORDS';
+  end if;
+  if jsonb_array_length(p_words) not between 1 and 200 or exists (
+    select 1 from jsonb_array_elements(p_words) w
+    where char_length(coalesce(trim(w->>'word'), '')) not between 1 and 100
+      or char_length(coalesce(w->>'ipa', '')) > 100
+      or char_length(coalesce(trim(w->>'meaning'), '')) not between 1 and 500
+  ) then
+    raise exception 'INVALID_WORDS';
+  end if;
+
+  if p_id is null then
+    insert into public.vocab_sets (class_id, title, words)
+    values (p_class_id, trim(p_title), p_words) returning id into target_id;
+    insert into public.notifications (user_id, class_id, kind, message, path)
+    select student_id, class_id, 'new', 'Từ vựng mới: ' || trim(p_title),
+      '/student/vocabulary/' || target_id
+    from public.class_members where class_id = p_class_id;
+  else
+    update public.vocab_sets set title = trim(p_title), words = p_words
+    where id = p_id and class_id = p_class_id;
+    if not found then
+      raise exception 'SET_NOT_FOUND';
+    end if;
+  end if;
+  return target_id;
+end;
+$$;
+
+create or replace function public.delete_vocab_set(p_id uuid)
+returns void
+language plpgsql
+security definer set search_path = ''
+as $$
+begin
+  delete from public.vocab_sets where id = p_id and public.is_class_staff(class_id);
+  if not found then
+    raise exception 'NOT_CLASS_STAFF';
+  end if;
+  delete from public.notifications where path = '/student/vocabulary/' || p_id;
+end;
+$$;
+
+create or replace function private.today()
+returns date
+language sql stable
+set search_path = ''
+as $$
+  select (now() at time zone 'Asia/Ho_Chi_Minh')::date;
+$$;
+
+-- Chỉ tài khoản học sinh có sổ từ, đủ 5000 từ thì không thêm từ mới được nữa
+create or replace function private.check_word_owner(p_word text)
+returns void
+language plpgsql
+security definer set search_path = ''
+as $$
+begin
+  if not exists (
+    select 1 from public.profiles where id = auth.uid() and role = 'student'
+  ) then
+    raise exception 'NOT_STUDENT';
+  end if;
+  if (select count(*) from public.word_cards where student_id = auth.uid()) >= 5000
+    and not exists (
+      select 1 from public.word_cards
+      where student_id = auth.uid() and word = lower(trim(p_word))
+    )
+  then
+    raise exception 'TOO_MANY_WORDS';
+  end if;
+end;
+$$;
+
+create or replace function public.save_word(p_word text, p_ipa text, p_meaning text)
+returns void
+language plpgsql
+security definer set search_path = ''
+as $$
+begin
+  perform private.check_word_owner(p_word);
+  insert into public.word_cards (student_id, word, ipa, meaning, saved, due_on)
+  values (auth.uid(), lower(trim(p_word)), coalesce(p_ipa, ''), trim(p_meaning), true,
+    private.today())
+  on conflict (student_id, word) do update set saved = true;
+end;
+$$;
+
+-- Bỏ khỏi sổ. Từ có trong bộ của lớp thì lần ôn sau vẫn hiện lại.
+create or replace function public.remove_word(p_word text)
+returns void
+language sql
+security definer set search_path = ''
+as $$
+  delete from public.word_cards where student_id = auth.uid() and word = lower(trim(p_word));
+$$;
+
+-- ===== Chuỗi ngày học =====
+-- Có dòng = hôm đó em có làm bài hoặc ôn từ, ở bất kỳ lớp nào
+create table if not exists public.study_days (
+  student_id uuid not null references public.profiles(id) on delete cascade,
+  day date not null,
+  primary key (student_id, day)
+);
+
+create or replace function private.mark_study_day()
+returns trigger
+language plpgsql
+security definer set search_path = ''
+as $$
+begin
+  -- Giáo viên chấm hoặc sửa bài thì không tính là em học
+  if auth.uid() = new.student_id then
+    insert into public.study_days (student_id, day)
+    values (new.student_id, private.today()) on conflict do nothing;
+  end if;
+  return null;
+end;
+$$;
+
+drop trigger if exists mark_study_day on public.submissions;
+create trigger mark_study_day after insert or update on public.submissions
+  for each row execute function private.mark_study_day();
+drop trigger if exists mark_study_day on public.script_practices;
+create trigger mark_study_day after insert or update on public.script_practices
+  for each row execute function private.mark_study_day();
+drop trigger if exists mark_study_day on public.recordings;
+create trigger mark_study_day after insert or update on public.recordings
+  for each row execute function private.mark_study_day();
+drop trigger if exists mark_study_day on public.unit_results;
+create trigger mark_study_day after insert or update on public.unit_results
+  for each row execute function private.mark_study_day();
+
+-- Các ngày đã học trước khi có chức năng này
+insert into public.study_days (student_id, day)
+select student_id, (at at time zone 'Asia/Ho_Chi_Minh')::date from (
+  select student_id, submitted_at from public.submissions
+  union all select student_id, saved_at from public.recordings
+  union all select student_id, first_at from public.unit_results
+) as past (student_id, at)
+on conflict do nothing;
+
+-- Em tự bấm nhớ hay chưa nhớ. Nhớ thì 1, 3, 7, 14, 30 rồi 60 ngày sau ôn lại,
+-- chưa nhớ thì mai ôn lại từ đầu. Ôn thêm khi chưa tới ngày thì không tăng.
+create or replace function public.review_word(
+  p_word text, p_ipa text, p_meaning text, p_known boolean
+)
+returns void
+language plpgsql
+security definer set search_path = ''
+as $$
+declare
+  today constant date := private.today();
+  waits constant integer[] := array[1, 3, 7, 14, 30, 60];
+begin
+  perform private.check_word_owner(p_word);
+  insert into public.word_cards as c (student_id, word, ipa, meaning, box, due_on)
+  values (auth.uid(), lower(trim(p_word)), coalesce(p_ipa, ''), trim(p_meaning),
+    case when p_known then 1 else 0 end, today + 1)
+  on conflict (student_id, word) do update set
+    ipa = excluded.ipa,
+    meaning = excluded.meaning,
+    box = case
+      when not p_known then 0
+      when c.due_on > today then c.box
+      else least(c.box + 1, 6) end,
+    due_on = case
+      when not p_known then today + 1
+      when c.due_on > today then c.due_on
+      else today + waits[least(c.box + 1, 6)] end;
+  insert into public.study_days (student_id, day)
+  values (auth.uid(), today) on conflict do nothing;
+end;
+$$;
+
+-- current_days: chuỗi đang giữ, hôm nay chưa học thì tính đến hôm qua
+create or replace function public.my_streak()
+returns table (current_days integer, longest_days integer, studied_today boolean)
+language sql stable
+security definer set search_path = ''
+as $$
+  with runs as (
+    select count(*)::integer as days, max(day) as last_day
+    from (
+      select day, day - (row_number() over (order by day))::integer as run
+      from public.study_days where student_id = auth.uid()
+    ) numbered
+    group by run
+  )
+  select
+    coalesce(max(days) filter (where last_day >= private.today() - 1), 0),
+    coalesce(max(days), 0),
+    coalesce(bool_or(last_day = private.today()), false)
+  from runs;
+$$;
+
+alter table public.vocab_sets enable row level security;
+alter table public.word_cards enable row level security;
+alter table public.study_days enable row level security;
+revoke all on public.vocab_sets, public.word_cards, public.study_days from anon, authenticated;
+grant select on public.vocab_sets, public.word_cards to authenticated;
+
+drop policy if exists "Vocabulary: class" on public.vocab_sets;
+create policy "Vocabulary: class"
+  on public.vocab_sets for select to authenticated
+  using (public.is_class_staff(class_id) or public.is_class_member(class_id));
+drop policy if exists "Word cards: own" on public.word_cards;
+create policy "Word cards: own"
+  on public.word_cards for select to authenticated
+  using (student_id = auth.uid());
+
+revoke execute on function
+  public.save_vocab_set(uuid, uuid, text, jsonb), public.delete_vocab_set(uuid),
+  public.save_word(text, text, text), public.remove_word(text),
+  public.review_word(text, text, text, boolean), public.my_streak()
+from public, anon;
+grant execute on function
+  public.save_vocab_set(uuid, uuid, text, jsonb), public.delete_vocab_set(uuid),
+  public.save_word(text, text, text), public.remove_word(text),
+  public.review_word(text, text, text, boolean), public.my_streak()
 to authenticated;

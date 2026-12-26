@@ -66,6 +66,7 @@ export default async function TeacherResultsPage({
       back={`/teacher/classes/${classRow.id}`}
     >
       <ClassNav
+        role={role}
         classId={classRow.id}
         grade={classRow.grade}
         current="/teacher/results"

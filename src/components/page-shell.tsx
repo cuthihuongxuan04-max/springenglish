@@ -61,9 +61,7 @@ export default function PageShell({
               <LogoutButton />
             </NotificationBell>
           </div>
-          {(areaOf(role) === "teacher" || studentClass) && (
-            <SectionNav role={role} studentClass={studentClass} />
-          )}
+          {studentClass && <SectionNav studentClass={studentClass} />}
           <div className="mb-6 flex items-start gap-3">
             {back && (
               <Link

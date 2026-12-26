@@ -1,6 +1,7 @@
 import Link from "next/link";
 import PageShell from "@/components/page-shell";
 import SingleFieldForm from "@/components/single-field-form";
+import StudyStreak from "@/components/study-streak";
 import { requireArea, studentClassPath } from "@/lib/auth";
 import { joinClass } from "./actions";
 
@@ -50,6 +51,7 @@ export default async function StudentPage() {
           </Link>
         ))}
       </div>
+      {classes && classes.length > 0 && <StudyStreak supabase={supabase} />}
     </PageShell>
   );
 }

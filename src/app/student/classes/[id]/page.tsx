@@ -55,9 +55,24 @@ export default async function StudentClassPage({
       ),
     },
     {
+      label: "Từ vựng",
+      href: "/student/vocabulary",
+      note: "Thẻ từ và sổ từ",
+    },
+    {
+      label: "Tài liệu",
+      href: "/student/documents",
+      note: "File và link học",
+    },
+    {
       label: "Kết quả",
       href: "/student/results",
       note: "Điểm và nhận xét",
+    },
+    {
+      label: "Thông báo",
+      href: "/student/news",
+      note: "Tin của lớp",
     },
   ];
 
@@ -77,7 +92,7 @@ export default async function StudentClassPage({
         />
       }
     >
-      <ul className="grid gap-3 sm:grid-cols-3">
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {items.map(({ label, href, note }) => (
           <li key={href}>
             <Link

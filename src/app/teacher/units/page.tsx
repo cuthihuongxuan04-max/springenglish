@@ -37,6 +37,7 @@ export default async function TeacherUnitsPage({
       }
     >
       <ClassNav
+        role={role}
         classId={classRow.id}
         grade={classRow.grade}
         current="/teacher/units"

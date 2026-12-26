@@ -42,10 +42,10 @@ export function studentClassPath({
 
 // Học sinh phải vào một lớp rồi mới xem được bài và kết quả của lớp đó.
 // Database chỉ trả về lớp em đã tham gia; không có thì về danh sách lớp.
-// Lớp THCS chỉ học theo Unit, các lớp khác thì không có Unit.
+// Lớp THCS chỉ học theo Unit, các lớp khác thì không có Unit. Bỏ trống area là lớp nào cũng được.
 export async function requireStudentClass(
   classId: string | string[] | undefined,
-  area: "units" | "lessons",
+  area?: "units" | "lessons",
 ) {
   const session = await requireArea("student");
   const { data: studentClass } = await session.supabase
@@ -57,7 +57,7 @@ export async function requireStudentClass(
   if (!studentClass) {
     redirect("/student");
   }
-  if ((area === "units") !== Boolean(studentClass.grade)) {
+  if (area && (area === "units") !== Boolean(studentClass.grade)) {
     redirect(studentClassPath(studentClass));
   }
 

@@ -1,10 +1,10 @@
 import Form from "next/form";
 import Link from "next/link";
 import ActionForm from "@/components/action-form";
-import ClassTabs from "@/components/class-tabs";
+import ClassNav from "@/components/class-nav";
 import Field, { inputClass } from "@/components/field";
 import PageShell from "@/components/page-shell";
-import { requireArea } from "@/lib/auth";
+import { requireTeacherClass } from "@/lib/auth";
 import { formatDate, isDate, todayInVietnam } from "@/lib/dates";
 import { deleteSession, saveAttendance } from "./actions";
 
@@ -30,33 +30,11 @@ export default async function AttendancePage({
   searchParams,
 }: PageProps<"/teacher/attendance">) {
   const params = await searchParams;
-  const { supabase, role, displayName } = await requireArea("teacher");
-
-  const { data: classes, error: classesError } = await supabase
-    .from("classes")
-    .select("id, name")
-    // Lớp THCS không điểm danh và không thu học phí
-    .is("grade", null)
-    .order("created_at", { ascending: false });
-  const selected =
-    classes?.find((item) => item.id === params.class) ?? classes?.[0];
-
-  if (!selected) {
-    return (
-      <PageShell
-        role={role}
-        title="Điểm danh"
-        subtitle={displayName}
-        back="/teacher"
-      >
-        <p className="text-sm text-foreground/70">
-          {classesError
-            ? "Không tải được danh sách lớp, vui lòng tải lại trang."
-            : "Bạn chưa có lớp IELTS hoặc lớp khác. Lớp 9 không cần mục này."}
-        </p>
-      </PageShell>
-    );
-  }
+  const {
+    supabase,
+    role,
+    classRow: selected,
+  } = await requireTeacherClass(params.class, "lessons");
 
   const today = todayInVietnam();
   const date =
@@ -92,15 +70,14 @@ export default async function AttendancePage({
   return (
     <PageShell
       role={role}
-      title="Điểm danh"
-      subtitle={displayName}
-      back="/teacher"
+      title={selected.name}
+      back={`/teacher/classes/${selected.id}`}
     >
-      <ClassTabs
-        classes={classes!}
-        selectedId={selected.id}
-        path="/teacher/attendance"
-        query={{ date }}
+      <ClassNav
+        role={role}
+        classId={selected.id}
+        grade={selected.grade}
+        current="/teacher/attendance"
       />
 
       <Form

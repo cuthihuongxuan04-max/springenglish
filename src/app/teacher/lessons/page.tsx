@@ -79,6 +79,7 @@ export default async function TeacherLessonsPage({
       }
     >
       <ClassNav
+        role={role}
         classId={classRow.id}
         grade={classRow.grade}
         current="/teacher/lessons"

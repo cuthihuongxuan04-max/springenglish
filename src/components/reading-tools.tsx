@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import SaveWord from "@/components/save-word";
 import { baseForms, lookUp, type Entry } from "@/lib/dictionary";
 import {
   addMarks,
@@ -319,6 +320,7 @@ export default function ReadingTools({
                   {entry.meanings.map((meaning) => (
                     <p key={meaning}>{meaning}</p>
                   ))}
+                  <SaveWord key={entry.word} entry={entry} />
                 </>
               )}
               {entry !== "loading" && (

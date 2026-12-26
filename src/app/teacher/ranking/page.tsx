@@ -15,6 +15,7 @@ export default async function TeacherRankingPage({
       back={`/teacher/classes/${classRow.id}`}
     >
       <ClassNav
+        role={role}
         classId={classRow.id}
         grade={classRow.grade}
         current="/teacher/ranking"

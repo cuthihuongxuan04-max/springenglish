@@ -104,6 +104,7 @@ export default async function ClassPage({
   return (
     <PageShell role={role} title={classRow.name} back="/teacher">
       <ClassNav
+        role={role}
         classId={id}
         grade={classRow.grade}
         current="/teacher/classes"

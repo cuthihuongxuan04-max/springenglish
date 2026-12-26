@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import ActionForm from "@/components/action-form";
-import ClassTabs from "@/components/class-tabs";
+import ClassNav from "@/components/class-nav";
 import Field, { inputClass } from "@/components/field";
 import PageShell from "@/components/page-shell";
-import { requireArea } from "@/lib/auth";
+import { requireTeacherClass } from "@/lib/auth";
 import { formatMonth, isMonth, shiftMonth, todayInVietnam } from "@/lib/dates";
 import { money } from "@/lib/parents";
 import {
@@ -28,35 +28,14 @@ export default async function TuitionPage({
   searchParams,
 }: PageProps<"/teacher/tuition">) {
   const params = await searchParams;
-  const { supabase, role, userId, displayName } = await requireArea("teacher");
+  const {
+    supabase,
+    role,
+    userId,
+    classRow: selected,
+  } = await requireTeacherClass(params.class, "lessons");
   if (role !== "teacher") {
-    redirect("/teacher");
-  }
-
-  const { data: classes, error: classesError } = await supabase
-    .from("classes")
-    .select("id, name, billing")
-    // Lớp THCS không điểm danh và không thu học phí
-    .is("grade", null)
-    .order("created_at", { ascending: false });
-  const selected =
-    classes?.find((item) => item.id === params.class) ?? classes?.[0];
-
-  if (!selected) {
-    return (
-      <PageShell
-        role={role}
-        title="Học phí"
-        subtitle={displayName}
-        back="/teacher"
-      >
-        <p className="text-sm text-foreground/70">
-          {classesError
-            ? "Không tải được danh sách lớp, vui lòng tải lại trang."
-            : "Bạn chưa có lớp IELTS hoặc lớp khác. Lớp 9 không cần mục này."}
-        </p>
-      </PageShell>
-    );
+    redirect(`/teacher/classes/${selected.id}`);
   }
 
   const month = isMonth(params.month)
@@ -64,7 +43,8 @@ export default async function TuitionPage({
     : todayInVietnam().slice(0, 7);
   const nextMonth = shiftMonth(month, 1);
 
-  const [members, sessions, fee, payments] = await Promise.all([
+  const [classInfo, members, sessions, fee, payments] = await Promise.all([
+    supabase.from("classes").select("billing").eq("id", selected.id).single(),
     supabase
       .from("class_members")
       .select("student_id, profiles(full_name, email)")
@@ -92,7 +72,13 @@ export default async function TuitionPage({
       .eq("class_id", selected.id)
       .eq("month", `${month}-01`),
   ]);
-  const failed = members.error || sessions.error || fee.error || payments.error;
+  const failed =
+    classInfo.error ||
+    members.error ||
+    sessions.error ||
+    fee.error ||
+    payments.error;
+  const billing = classInfo.data?.billing;
 
   const price: number | undefined = fee.data?.price_per_session;
   const records = sessions.data?.flatMap((item) => item.attendance) ?? [];
@@ -126,44 +112,45 @@ export default async function TuitionPage({
     query: { class: selected.id, month: value },
   });
 
-  const bySessions = selected.billing === "sessions";
+  const bySessions = billing === "sessions";
 
   return (
     <PageShell
       role={role}
-      title="Học phí"
-      subtitle={displayName}
-      back="/teacher"
+      title={selected.name}
+      back={`/teacher/classes/${selected.id}`}
     >
-      <ClassTabs
-        classes={classes!}
-        selectedId={selected.id}
-        path="/teacher/tuition"
-        query={{ month }}
+      <ClassNav
+        role={role}
+        classId={selected.id}
+        grade={selected.grade}
+        current="/teacher/tuition"
       />
 
-      <div className="mb-6">
-        <ActionForm
-          key={`${selected.id}-${selected.billing}`}
-          action={setBilling}
-          buttonLabel="Lưu cách thu"
-          quiet
-        >
-          <input type="hidden" name="classId" value={selected.id} />
-          <Field label="Cách thu học phí của lớp này">
-            <select
-              name="billing"
-              defaultValue={selected.billing}
-              className={inputClass}
-            >
-              <option value="month">Theo tháng</option>
-              <option value="sessions">
-                Sau mỗi 10 buổi, kèm tin nhắn cho phụ huynh
-              </option>
-            </select>
-          </Field>
-        </ActionForm>
-      </div>
+      {billing && (
+        <div className="mb-6">
+          <ActionForm
+            key={`${selected.id}-${billing}`}
+            action={setBilling}
+            buttonLabel="Lưu cách thu"
+            quiet
+          >
+            <input type="hidden" name="classId" value={selected.id} />
+            <Field label="Cách thu học phí của lớp này">
+              <select
+                name="billing"
+                defaultValue={billing}
+                className={inputClass}
+              >
+                <option value="month">Theo tháng</option>
+                <option value="sessions">
+                  Sau mỗi 10 buổi, kèm tin nhắn cho phụ huynh
+                </option>
+              </select>
+            </Field>
+          </ActionForm>
+        </div>
+      )}
 
       <div className="mb-6 flex items-center justify-between gap-2 text-sm">
         <Link

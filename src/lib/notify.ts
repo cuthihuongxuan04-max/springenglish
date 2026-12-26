@@ -13,6 +13,13 @@ export const emailNotes: Record<EmailResult, string> = {
   nobody: "Lớp chưa có học sinh nên không gửi email.",
 };
 
+export const announcementNotes: Record<EmailResult, string> = {
+  sent: "Đã gửi thông báo và email cho cả lớp.",
+  failed: "Đã gửi thông báo lên web, nhưng email chưa gửi được.",
+  off: "Đã gửi thông báo lên web. Chưa có email vì web chưa được cài hộp thư gửi.",
+  nobody: "Đã đăng thông báo. Lớp chưa có học sinh nên không gửi email.",
+};
+
 export const feedbackNotes: Record<EmailResult, string> = {
   sent: "Đã gửi nhận xét và email báo cho học sinh.",
   failed: "Đã gửi nhận xét, nhưng email báo cho học sinh chưa gửi được.",
@@ -36,11 +43,13 @@ type Row = {
   classes: { name: string };
 };
 
-// Bài đã được giao rồi nên lỗi gửi thư chỉ báo lại, không làm hỏng việc giao bài
-export async function notifyStudents(
+// Gửi cùng một thư cho cả lớp. Việc chính đã lưu rồi nên lỗi gửi thư chỉ báo lại.
+async function mailClass(
   supabase: SupabaseClient,
   classId: string,
-  lesson: { kind: string; title: string; dueAt: string; path: string }
+  subject: string,
+  write: (className: string) => string[],
+  path: string
 ): Promise<EmailResult> {
   const account = mailAccount();
   if (!account) return "off";
@@ -61,28 +70,54 @@ export async function notifyStudents(
     const text = [
       "Chào em,",
       "",
-      `Lớp ${data[0].classes.name} có bài ${lesson.kind} mới: ${lesson.title}`,
-      `Hạn: ${formatDateTime(lesson.dueAt)}`,
-      ...(origin ? [`Mở bài tại: ${origin}${lesson.path}`] : []),
+      ...write(data[0].classes.name),
+      ...(origin ? [`Mở tại: ${origin}${path}`] : []),
       "",
-      "Em nhớ làm bài đúng hạn nhé.",
       "Spring English",
     ].join("\n");
     for (let i = 0; i < to.length; i += MAX_RECIPIENTS) {
       await sendMail(
-        {
-          to: to.slice(i, i + MAX_RECIPIENTS),
-          subject: `Bài ${lesson.kind} mới: ${lesson.title}`,
-          text,
-        },
+        { to: to.slice(i, i + MAX_RECIPIENTS), subject, text },
         account
       );
     }
     return "sent";
   } catch (error) {
-    console.error("Không gửi được email báo bài mới:", error);
+    console.error("Không gửi được email cho lớp:", error);
     return "failed";
   }
+}
+
+export function notifyStudents(
+  supabase: SupabaseClient,
+  classId: string,
+  lesson: { kind: string; title: string; dueAt: string; path: string }
+) {
+  return mailClass(
+    supabase,
+    classId,
+    `Bài ${lesson.kind} mới: ${lesson.title}`,
+    (className) => [
+      `Lớp ${className} có bài ${lesson.kind} mới: ${lesson.title}`,
+      `Hạn: ${formatDateTime(lesson.dueAt)}`,
+      "Em nhớ làm bài đúng hạn nhé.",
+    ],
+    lesson.path
+  );
+}
+
+export function notifyAnnouncement(
+  supabase: SupabaseClient,
+  classId: string,
+  content: string
+) {
+  return mailClass(
+    supabase,
+    classId,
+    "Thông báo của lớp",
+    (className) => [`Thông báo của lớp ${className}:`, "", content, ""],
+    `/student/news?class=${classId}`
+  );
 }
 
 type StudentRow = {
