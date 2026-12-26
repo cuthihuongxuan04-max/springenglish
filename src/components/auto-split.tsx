@@ -3,7 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { videoUrl, VideoError } from "@/lib/lesson-video";
 import type { VideoSource } from "@/lib/speaking";
-import { cutLongSentences, joinCues, type Sentence } from "@/lib/subtitles";
+import {
+  closeSentences,
+  cutLongSentences,
+  joinCues,
+  type Sentence,
+} from "@/lib/subtitles";
 import { readVideoSubtitles } from "@/lib/video-frames";
 
 const failed = "Có lỗi xảy ra, vui lòng thử lại.";
@@ -54,7 +59,7 @@ export default function AutoSplit({
           "Web không thấy phụ đề tiếng Anh trong video này.",
         );
       }
-      const sentences = cutLongSentences(joinCues(cues));
+      const sentences = cutLongSentences(joinCues(closeSentences(cues)));
       onDone(sentences);
       setMessage({
         success: `Đã tách ${sentences.length} câu. Máy có thể đọc sai vài chữ, bạn xem lại lời và bấm Nghe từng câu bên dưới nhé.`,

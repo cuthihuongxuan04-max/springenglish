@@ -34,10 +34,20 @@ const tidy = (text: string) =>
   text
     .replace(/[|¦]/g, "I")
     .replace(/(^|\s)l(?=\s|')/g, "$1I")
+    .replace(/(^|\s)l-(?=\p{Ll})/gu, "$1I ")
     .replace(/[‘’`]/g, "'")
     .replace(/[“”]/g, '"')
     .replace(/^[^\p{L}\p{N}"'(]+/u, "")
     .replace(/\s+/g, " ")
+    // Dấu nháy và dấu chấm trên chữ i quá nhỏ nên hay bị mất: you re, someone s, 1s
+    .replace(/(\p{L}) (s|t|re|ve|ll|d|m)(?![\p{L}\p{N}'])/gu, "$1'$2")
+    .replace(/\b(we|you|they)[ijlft]+re\b/gi, "$1're")
+    .replace(/(^|\s)1([snt])(?=\s|$)/g, "$1i$2")
+    .replace(/^t's\b/, "It's")
+    .replace(/(\s)t's\b/g, "$1it's")
+    // Dấu nháy lẻ là vệt sáng cạnh chữ, trừ dấu nháy sở hữu sau s
+    .replace(/^'(?=\p{Lu})/u, "")
+    .replace(/(?<=[^sS\s])(?<!in)'(?=\s|$)/g, "")
     .trim();
 
 const letters = (text: string) =>

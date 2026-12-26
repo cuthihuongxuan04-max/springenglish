@@ -112,7 +112,7 @@ export default function EditAssignment({
             />
           </Field>
           {removable.length > 0 && (
-            <fieldset className="flex flex-col gap-2 text-sm">
+            <fieldset className="flex min-w-0 flex-col gap-2 text-sm">
               <legend className="mb-1 font-medium text-foreground/80">
                 Chọn file muốn bỏ
               </legend>

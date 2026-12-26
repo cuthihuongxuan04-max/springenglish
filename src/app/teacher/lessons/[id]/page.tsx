@@ -1,4 +1,3 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import ActionForm from "@/components/action-form";
@@ -7,6 +6,7 @@ import Field, { inputClass } from "@/components/field";
 import IpaTextarea from "@/components/ipa-textarea";
 import LessonEditor from "@/components/lesson-editor";
 import PageShell from "@/components/page-shell";
+import WorkTabs from "@/components/work-tabs";
 import WorkTools from "@/components/work-tools";
 import QuestionCard from "@/components/question-card";
 import QuestionEditor from "@/components/question-editor";
@@ -203,191 +203,187 @@ export default async function TeacherLessonPage({
           Đã giao bài. {emailNotes[email as keyof typeof emailNotes]}
         </p>
       )}
-      <div className="mb-6">
-        <ReviewDueForm
-          kind="lesson"
-          id={lesson.id}
-          dueAt={lesson.review_due_at}
-        />
-      </div>
-      <div className="mb-6">
-        <WorkTools
-          kind="lesson"
-          id={lesson.id}
-          title={lesson.title}
-          done={spoken.size}
-          listHref={`/teacher/lessons?class=${lesson.class_id}&type=${lessonType(lesson)}`}
-        />
-      </div>
-      <details
-        open={edit === "1"}
-        className="mb-6 rounded-2xl border border-accent-dark/20 px-4 py-3"
-      >
-        <summary className="cursor-pointer font-medium text-accent-dark">
-          {isQuestionLesson(lesson)
-            ? "Xem câu hỏi và sửa bài"
-            : "Xem video và sửa bài"}
-        </summary>
-        <div className="mt-4">
-          {isQuestionLesson(lesson) ? (
-            <QuestionEditor
-              classId={lesson.class_id}
-              lesson={{
-                id: lesson.id,
-                title: lesson.title,
-                dueAt: lesson.due_at,
-                questions: lesson.sentences,
-              }}
-              pictureUrls={Object.fromEntries(pictures)}
-              hasRecordings={hasRecordings}
-            />
-          ) : (
-            <LessonEditor
-              classId={lesson.class_id}
-              lesson={{
-                id: lesson.id,
-                title: lesson.title,
-                dueAt: lesson.due_at,
-                videoId: lesson.video_id,
-                videoPath: lesson.video_path,
-                sentences: lesson.sentences,
-              }}
-              hasRecordings={hasRecordings}
-            />
-          )}
-        </div>
-      </details>
-      <h2 className="mb-1 font-medium">
-        Bài nói của học sinh ({spoken.size}/{members?.length ?? 0} em đã nói)
-      </h2>
-      <p className="mb-3 text-sm text-foreground/70">
-        Bấm vào tên học sinh để xem video và nhận xét từng câu.
-      </p>
-      {error && (
-        <p className="text-sm text-red-600">
-          Không tải được danh sách học sinh, vui lòng tải lại trang.
-        </p>
-      )}
-      <ul className="flex flex-col gap-3">
-        {sortedMembers?.map((member) => {
-          const own = lesson.recordings.filter(
-            (item) => item.student_id === member.student_id,
-          );
-          const notes = lesson.speaking_notes.filter(
-            (item) => item.student_id === member.student_id,
-          );
-          // Các câu em đã quay video hoặc đã viết nháp
-          const answered = [
-            ...new Set([
-              ...own.map((item) => item.sentence),
-              ...notes.map((item) => item.question),
-            ]),
-          ]
-            .filter((place) => place < lesson.sentences.length)
-            .sort((a, b) => a - b)
-            .map((place) => ({
-              place,
-              recording: own.find((item) => item.sentence === place),
-              notes: notes.find((item) => item.question === place)?.notes,
-            }));
-          const name = member.profiles?.full_name ?? member.profiles?.email;
-          const comments = lesson.speaking_comments.filter(
-            (item) => item.student_id === member.student_id,
-          );
-          const feedback = feedbackBySentence(comments, own);
-          const late = own.some(
-            (item) => new Date(item.saved_at) > new Date(lesson.due_at),
-          );
-          const progress = `Đã nói ${own.length}/${lesson.sentences.length} câu${late ? ", có câu nộp muộn" : ""}`;
-          return (
-            <li
-              key={member.student_id}
-              className="rounded-2xl border border-accent-dark/20 px-4 py-3"
-            >
-              {answered.length === 0 ? (
-                <>
-                  <p className="break-words font-medium">{name}</p>
-                  <p className="text-sm text-foreground/70">Chưa luyện</p>
-                </>
-              ) : (
-                <details open={member.student_id === openStudent}>
-                  <summary className="cursor-pointer break-words font-medium">
-                    {name}
-                    <span className="block text-sm font-normal text-accent-dark">
-                      {progress}
-                      {own.length > 0 &&
-                        (commentStatus(comments, own) || ", chưa nhận xét")}
-                      {notes.length > 0 && ", có nháp ý tưởng"}
-                    </span>
-                  </summary>
-                  <AnswerForm
-                    lessonId={lesson.id}
-                    studentId={member.student_id}
-                    canSend={own.length > 0}
-                    redoDue={nextRedoDue(feedback)}
+      <WorkTabs
+        reviewLabel="Bài nói và nhận xét"
+        reviewNote={`${spoken.size}/${members?.length ?? 0} em đã nói`}
+        openTask={edit === "1"}
+        review={
+          <>
+            <p className="mb-3 text-sm text-foreground/70">
+              Bấm vào tên học sinh để xem video và nhận xét từng câu.
+            </p>
+            {error && (
+              <p className="text-sm text-red-600">
+                Không tải được danh sách học sinh, vui lòng tải lại trang.
+              </p>
+            )}
+            <ul className="flex flex-col gap-3">
+              {sortedMembers?.map((member) => {
+                const own = lesson.recordings.filter(
+                  (item) => item.student_id === member.student_id,
+                );
+                const notes = lesson.speaking_notes.filter(
+                  (item) => item.student_id === member.student_id,
+                );
+                // Các câu em đã quay video hoặc đã viết nháp
+                const answered = [
+                  ...new Set([
+                    ...own.map((item) => item.sentence),
+                    ...notes.map((item) => item.question),
+                  ]),
+                ]
+                  .filter((place) => place < lesson.sentences.length)
+                  .sort((a, b) => a - b)
+                  .map((place) => ({
+                    place,
+                    recording: own.find((item) => item.sentence === place),
+                    notes: notes.find((item) => item.question === place)?.notes,
+                  }));
+                const name =
+                  member.profiles?.full_name ?? member.profiles?.email;
+                const comments = lesson.speaking_comments.filter(
+                  (item) => item.student_id === member.student_id,
+                );
+                const feedback = feedbackBySentence(comments, own);
+                const late = own.some(
+                  (item) => new Date(item.saved_at) > new Date(lesson.due_at),
+                );
+                const progress = `Đã nói ${own.length}/${lesson.sentences.length} câu${late ? ", có câu nộp muộn" : ""}`;
+                return (
+                  <li
+                    key={member.student_id}
+                    className="rounded-2xl border border-accent-dark/20 px-4 py-3"
                   >
-                    <ol className="mt-3 flex flex-col gap-6">
-                      {answered.map(({ place, recording, notes }) => (
-                        <li key={recording?.path ?? place}>
-                          <p className="mb-1 text-sm text-foreground/70">
-                            {answerLabel(lesson, place)}.
-                          </p>
-                          <div className="mb-2 text-sm">
-                            {isQuestionLesson(lesson) ? (
-                              <QuestionCard
-                                question={lesson.sentences[place]}
-                                pictureUrl={pictures.get(
-                                  lesson.sentences[place].image ?? "",
+                    {answered.length === 0 ? (
+                      <>
+                        <p className="break-words font-medium">{name}</p>
+                        <p className="text-sm text-foreground/70">Chưa luyện</p>
+                      </>
+                    ) : (
+                      <details open={member.student_id === openStudent}>
+                        <summary className="cursor-pointer break-words font-medium">
+                          {name}
+                          <span className="block text-sm font-normal text-accent-dark">
+                            {progress}
+                            {own.length > 0 &&
+                              (commentStatus(comments, own) ||
+                                ", chưa nhận xét")}
+                            {notes.length > 0 && ", có nháp ý tưởng"}
+                          </span>
+                        </summary>
+                        <AnswerForm
+                          lessonId={lesson.id}
+                          studentId={member.student_id}
+                          canSend={own.length > 0}
+                          redoDue={nextRedoDue(feedback)}
+                        >
+                          <ol className="mt-3 flex flex-col gap-6">
+                            {answered.map(({ place, recording, notes }) => (
+                              <li key={recording?.path ?? place}>
+                                <p className="mb-1 text-sm text-foreground/70">
+                                  {answerLabel(lesson, place)}.
+                                </p>
+                                <div className="mb-2 text-sm">
+                                  {isQuestionLesson(lesson) ? (
+                                    <QuestionCard
+                                      question={lesson.sentences[place]}
+                                      pictureUrl={pictures.get(
+                                        lesson.sentences[place].image ?? "",
+                                      )}
+                                    />
+                                  ) : (
+                                    <p lang="en" className="break-words">
+                                      {lesson.sentences[place].text}
+                                    </p>
+                                  )}
+                                </div>
+                                {notes && (
+                                  <div className="mb-2 rounded-xl bg-background px-3 py-2 text-sm">
+                                    <p className="font-medium">
+                                      Nháp của học sinh
+                                    </p>
+                                    <p className="whitespace-pre-line break-words">
+                                      {notes}
+                                    </p>
+                                  </div>
                                 )}
-                              />
-                            ) : (
-                              <p lang="en" className="break-words">
-                                {lesson.sentences[place].text}
-                              </p>
-                            )}
-                          </div>
-                          {notes && (
-                            <div className="mb-2 rounded-xl bg-background px-3 py-2 text-sm">
-                              <p className="font-medium">Nháp của học sinh</p>
-                              <p className="whitespace-pre-line break-words">
-                                {notes}
-                              </p>
-                            </div>
-                          )}
-                          {recording ? (
-                            <>
-                              <TakeVideo
-                                src={urls.get(recording.path)}
-                                label={`${name}, câu ${place + 1}`}
-                              />
-                              <AnswerFields
-                                place={place}
-                                path={recording.path}
-                                feedback={feedback[place]}
-                              />
-                            </>
-                          ) : (
-                            <p className="text-sm text-foreground/70">
-                              Chưa quay video câu này
-                            </p>
-                          )}
-                        </li>
-                      ))}
-                    </ol>
-                  </AnswerForm>
-                </details>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+                                {recording ? (
+                                  <>
+                                    <TakeVideo
+                                      src={urls.get(recording.path)}
+                                      label={`${name}, câu ${place + 1}`}
+                                    />
+                                    <AnswerFields
+                                      place={place}
+                                      path={recording.path}
+                                      feedback={feedback[place]}
+                                    />
+                                  </>
+                                ) : (
+                                  <p className="text-sm text-foreground/70">
+                                    Chưa quay video câu này
+                                  </p>
+                                )}
+                              </li>
+                            ))}
+                          </ol>
+                        </AnswerForm>
+                      </details>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
 
-      <Link
-        href={`/teacher/lessons?class=${lesson.class_id}&type=${lessonType(lesson)}`}
-        className="mt-6 inline-block text-sm font-medium text-accent-dark"
-      >
-        Về danh sách bài luyện nói
-      </Link>
+            <div className="mt-6">
+              <ReviewDueForm
+                kind="lesson"
+                id={lesson.id}
+                dueAt={lesson.review_due_at}
+              />
+            </div>
+          </>
+        }
+        task={
+          <>
+            {isQuestionLesson(lesson) ? (
+              <QuestionEditor
+                classId={lesson.class_id}
+                lesson={{
+                  id: lesson.id,
+                  title: lesson.title,
+                  dueAt: lesson.due_at,
+                  questions: lesson.sentences,
+                }}
+                pictureUrls={Object.fromEntries(pictures)}
+                hasRecordings={hasRecordings}
+              />
+            ) : (
+              <LessonEditor
+                classId={lesson.class_id}
+                lesson={{
+                  id: lesson.id,
+                  title: lesson.title,
+                  dueAt: lesson.due_at,
+                  videoId: lesson.video_id,
+                  videoPath: lesson.video_path,
+                  sentences: lesson.sentences,
+                }}
+                hasRecordings={hasRecordings}
+              />
+            )}
+            <div className="mt-8 border-t border-accent-dark/20 pt-6">
+              <WorkTools
+                kind="lesson"
+                id={lesson.id}
+                title={lesson.title}
+                done={spoken.size}
+                listHref={`/teacher/lessons?class=${lesson.class_id}&type=${lessonType(lesson)}`}
+              />
+            </div>
+          </>
+        }
+      />
     </PageShell>
   );
 }

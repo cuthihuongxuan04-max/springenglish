@@ -158,6 +158,21 @@ export function joinCues(cues: Sentence[]): Sentence[] {
   });
 }
 
+// Từ hay đứng đầu câu. Không tính tên riêng và chữ I vì giữa câu cũng viết hoa.
+const opener =
+  /^(?:we|you|he|she|it|they|the|a|an|this|that|these|those|there|here|and|but|so|or|then|like|yeah|yes|no|not|in|on|at|for|from|if|as|my|our|your|his|her|their|what|when|where|why|how|who|because|is|are|do|does|did|can|let|now|well|okay|oh|just|some|all|also|people|first|second|third|with|to|don|its?|after|before|while|during|once|every|each|many|most|more|one|two|three|only|even|still|maybe|today|decades|years|great|right|welcome|thanks?|please|hello|hi|hey|look)$/i;
+
+// Dấu chấm rất nhỏ nên có khi không đọc được. Dòng sau mở đầu một câu mới thì dòng trước đã hết câu.
+export function closeSentences(cues: Sentence[]): Sentence[] {
+  return cues.map((cue, index) => {
+    const next = cues[index + 1]?.text.match(/^\p{Lu}\p{L}*/u)?.[0];
+    const isOpen = /[\p{L}\p{N}]$/u.test(cue.text);
+    return isOpen && next && opener.test(next)
+      ? { ...cue, text: `${cue.text}.` }
+      : cue;
+  });
+}
+
 // Chữ đọc được trên một hình của video, "" là không có phụ đề
 // strange: số từ lạ, thường là đọc sai
 export type Reading = {
@@ -187,24 +202,47 @@ function sameSubtitle(a: string, b: string) {
     left.splice(found, 1);
     shared++;
   }
+  const shorter = Math.min(a.length, b.length) - 1;
+  if (shorter >= 12 && shared / shorter > 0.88) return true;
   return (2 * shared) / Math.max(1, a.length + b.length - 2) > 0.7;
 }
 
 export const isSameText = (a: string, b: string) =>
   letters(a) !== "" && sameSubtitle(letters(a), letters(b));
 
-// Lấy cách đọc ít từ lạ và gặp nhiều nhất. Phụ đề hiện dần từng chữ thì chỉ xét các bản đầy đủ.
+// Nét mảnh bị mất thì từ vỡ thành chữ cái lẻ: peop e
+const brokenWords = (text: string) =>
+  text.split(" ").filter((word) => /^[b-hj-np-z]$/i.test(letters(word))).length;
+
+// Một phụ đề đọc ở nhiều hình, mỗi hình có thể sai một từ khác nhau. Chọn số từ đáng tin
+// nhất rồi bỏ phiếu cho từng từ. Phụ đề hiện dần từng chữ thì chỉ xét các bản đầy đủ.
 function bestText(readings: Reading[]) {
   const longest = Math.max(...readings.map(({ text }) => text.length));
-  const votes = new Map<string, number>();
-  for (const { text, confidence, strange } of readings) {
-    if (text.length < longest * 0.9) continue;
-    votes.set(
-      text,
-      (votes.get(text) ?? 0) + (1 + confidence / 100) / 4 ** strange,
-    );
-  }
-  return [...votes].sort((a, b) => b[1] - a[1])[0][0];
+  const ballots = readings
+    .filter(({ text }) => text.length >= longest * 0.9)
+    .map(({ text, confidence, strange }) => ({
+      words: text.split(" "),
+      weight: (1 + confidence / 100) / 4 ** (strange + brokenWords(text)),
+    }));
+  const pick = <T>(votes: [T, number][]) => {
+    const total = new Map<T, number>();
+    for (const [value, weight] of votes) {
+      total.set(value, (total.get(value) ?? 0) + weight);
+    }
+    return [...total].sort((a, b) => b[1] - a[1])[0][0];
+  };
+  const length = pick(ballots.map((b) => [b.words.length, b.weight]));
+  const agreed = ballots.filter(({ words }) => words.length === length);
+  const best = Array.from({ length }, (_, i) =>
+    pick(agreed.map(({ words, weight }) => [words[i], weight])),
+  ).join(" ");
+  if (/[.?!,]["']?$/.test(best)) return best;
+  // Dấu câu cuối dòng rất nhỏ, hình này sót thì hình khác vẫn thấy
+  const lastWord = letters(best.split(" ").at(-1)!);
+  const mark = readings
+    .map(({ text }) => text.match(/([\p{L}\p{N}']+)([.?!,])$/u))
+    .find((found) => found && letters(found[1]) === lastWord)?.[2];
+  return best + (mark ?? "");
 }
 
 // So với bản đầy đủ nhất, vì bản đọc sót chỉ còn một từ thì giống cả dòng trước lẫn dòng sau

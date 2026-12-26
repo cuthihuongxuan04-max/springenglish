@@ -282,7 +282,7 @@ export default function LessonEditor({
           className={inputClass}
         />
       </Field>
-      <fieldset className="flex flex-col gap-2">
+      <fieldset className="flex min-w-0 flex-col gap-2">
         <legend className="mb-1 text-sm font-medium text-foreground/80">
           Video
         </legend>

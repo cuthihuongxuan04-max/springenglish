@@ -1,6 +1,6 @@
 import type { Scheduler, Worker } from "tesseract.js";
 import { countWords } from "@/lib/dictionary";
-import { dropPatches, looks, toInk, type Look } from "@/lib/ink";
+import { looks, toInk, type Look } from "@/lib/ink";
 import { VideoError } from "@/lib/lesson-video";
 import {
   learnStyle,
@@ -25,6 +25,9 @@ const SAMPLES = 12;
 const MAX_WORKERS = 4;
 // Cao hơn mức này (tính theo chiều cao hình) thì không thể là một chữ cái phụ đề
 const TALLEST = 0.1;
+// Chỉ thử thêm cách lọc nào đọc được kha khá so với cách tốt nhất
+const USEFUL_LOOK = 0.3;
+const MAX_LOOKS = 3;
 
 // top và height tính theo phần của chiều cao hình
 type Band = { top: number; height: number };
@@ -65,8 +68,7 @@ function takeShot(
   const context = canvas.getContext("2d", { willReadFrequently: true })!;
   context.drawImage(video, 0, -top, width, height);
   const { data } = context.getImageData(0, 0, width, canvas.height);
-  const gray = toInk(data, look);
-  if (look !== "plain") dropPatches(gray, width, tallest * height);
+  const gray = toInk(data, look, width, tallest * height);
   return {
     picture: new Blob([`P5\n${width} ${canvas.height}\n255\n`, gray]),
     width,
@@ -175,6 +177,8 @@ export async function readVideoSubtitles(
     // Xem thử vài hình để biết phụ đề nằm ở đâu và màu gì
     await setMode(PSM.SPARSE_TEXT);
     const found: Record<Look, Checked[][]> = {
+      outlined: [],
+      outlinedSoft: [],
       plain: [],
       white: [],
       bright: [],
@@ -190,17 +194,23 @@ export async function readVideoSubtitles(
         }),
       );
     }
-    const seen = looks
+    const ranked = looks
       .map((look) => ({ look, style: learnStyle(found[look], SAMPLES / 2) }))
-      .sort((a, b) => (b.style?.weight ?? 0) - (a.style?.weight ?? 0))[0];
+      .sort((a, b) => (b.style?.weight ?? 0) - (a.style?.weight ?? 0));
+    const seen = ranked[0];
     if (!seen.style) return [];
-    const { look } = seen;
+    const weakest = seen.style.weight * USEFUL_LOOK;
+    const useful = ranked
+      .filter(({ style }) => (style?.weight ?? 0) >= weakest)
+      .map(({ look }) => look)
+      .slice(0, MAX_LOOKS);
     const band = findBand(seen.style);
     const tallest = seen.style.size * 1.9;
 
     // Đọc nhiều hình cùng lúc, nhưng không chụp trước quá nhiều kẻo đầy bộ nhớ
     await setMode(PSM.SINGLE_BLOCK);
     const readAll = async (
+      lookAt: (index: number) => Look,
       times: number[],
       label: string,
       onRead: (lines: Checked[], index: number) => void,
@@ -210,7 +220,7 @@ export async function readVideoSubtitles(
       for (const [index, time] of times.entries()) {
         await seek(time);
         const side = LONG_SIDES[index % LONG_SIDES.length];
-        const shot = takeShot(video, look, side, tallest, band);
+        const shot = takeShot(video, lookAt(index), side, tallest, band);
         const job: Promise<void> = readLines(scheduler, shot).then((lines) => {
           onRead(lines, index);
           waiting.delete(job);
@@ -226,33 +236,69 @@ export async function readVideoSubtitles(
       signal.throwIfAborted();
     };
 
-    const shots: Checked[][] = [];
-    await readAll(
-      Array.from({ length: Math.ceil(duration / STEP) }, (_, i) => i * STEP),
-      "Đang đọc phụ đề",
-      (lines, index) => {
-        shots[index] = lines;
-      },
+    const times = Array.from(
+      { length: Math.ceil(duration / STEP) },
+      (_, i) => i * STEP,
     );
-    const { readings, style } = pickSubtitles(shots, STEP);
+    const shots: Checked[][] = times.map(() => []);
+    const lookOf = times.map(() => seen.look);
+    let picked = pickSubtitles(shots, STEP);
+    // Hình nào không thấy phụ đề thì đọc lại bằng cách lọc khác, vì bảng tên hay áo trắng
+    // có thể đang che mất
+    for (const [round, look] of useful.entries()) {
+      const missing = times.flatMap((_, i) =>
+        picked.readings[i].text ? [] : [i],
+      );
+      const again: Checked[][] = [];
+      await readAll(
+        () => look,
+        missing.map((i) => times[i]),
+        round === 0 ? "Đang đọc phụ đề" : "Đang đọc lại chỗ còn sót",
+        (lines, index) => {
+          again[index] = lines;
+        },
+      );
+      const before = picked.readings;
+      const tried = shots.slice();
+      missing.forEach((i, index) => {
+        tried[i] = again[index];
+      });
+      const after = pickSubtitles(tried, STEP);
+      for (const i of missing) {
+        if (!after.readings[i].text || before[i].text) continue;
+        shots[i] = tried[i];
+        lookOf[i] = look;
+      }
+      picked = pickSubtitles(shots, STEP);
+    }
+    const { readings, style } = picked;
     const cues = groupReadings(readings, STEP);
 
     // Mới biết phụ đề đổi trong khoảng nửa giây nào. Xem thêm hình ở giữa để có giờ sát hơn.
     const edges = cues.flatMap((cue, index) => {
       const next = cues[index + 1];
+      // Xem lại bằng đúng cách lọc đã đọc được dòng này
       const start = {
         cue,
         from: cue.start - STEP,
         to: cue.start,
         isStart: true,
+        look: lookOf[Math.round(cue.start / STEP)],
       };
-      const end = { cue, from: cue.end - STEP, to: cue.end, isStart: false };
+      const end = {
+        cue,
+        from: cue.end - STEP,
+        to: cue.end,
+        isStart: false,
+        look: lookOf[Math.round(cue.end / STEP) - 1],
+      };
       // Dòng sau hiện ngay thì giờ kết thúc chính là lúc dòng sau bắt đầu
       const follows = next && next.start <= cue.end;
       return [...(cue.start > 0 ? [start] : []), ...(follows ? [] : [end])];
     });
     for (let round = 0; round < TIMING_ROUNDS; round++) {
       await readAll(
+        (index) => edges[index].look,
         edges.map(({ from, to }) => Math.min((from + to) / 2, duration)),
         `Đang canh giờ lần ${round + 1}/${TIMING_ROUNDS}`,
         (lines, index) => {
