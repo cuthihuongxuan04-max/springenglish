@@ -26,6 +26,9 @@ create table if not exists public.classes (
 
 -- grade: khối lớp THCS, học theo Unit và chuyên đề; để trống là lớp IELTS và lớp khác
 alter table public.classes add column if not exists grade smallint check (grade between 6 and 9);
+-- deleted_at: lớp nằm trong mục "Lớp đã xóa". Ba hàm is_class_* bên dưới coi như lớp không còn,
+-- nên cả lớp ẩn với mọi người, dữ liệu vẫn nguyên để khôi phục được.
+alter table public.classes add column if not exists deleted_at timestamptz;
 
 create table if not exists public.class_members (
   class_id uuid not null references public.classes(id) on delete cascade,
@@ -129,7 +132,7 @@ security definer set search_path = ''
 as $$
   select exists (
     select 1 from public.classes
-    where id = target_class and teacher_id = auth.uid()
+    where id = target_class and teacher_id = auth.uid() and deleted_at is null
   );
 $$;
 
@@ -141,8 +144,9 @@ language sql stable
 security definer set search_path = ''
 as $$
   select public.is_class_teacher(target_class) or exists (
-    select 1 from public.class_assistants
-    where class_id = target_class and assistant_id = auth.uid()
+    select 1 from public.class_assistants a
+    join public.classes c on c.id = a.class_id
+    where a.class_id = target_class and a.assistant_id = auth.uid() and c.deleted_at is null
   );
 $$;
 
@@ -152,8 +156,9 @@ language sql stable
 security definer set search_path = ''
 as $$
   select exists (
-    select 1 from public.class_members
-    where class_id = target_class and student_id = auth.uid()
+    select 1 from public.class_members m
+    join public.classes c on c.id = m.class_id
+    where m.class_id = target_class and m.student_id = auth.uid() and c.deleted_at is null
   );
 $$;
 
@@ -236,7 +241,7 @@ begin
 
   select id, name into found_id, found_name
   from public.classes
-  where code = upper(trim(class_code));
+  where code = upper(trim(class_code)) and deleted_at is null;
 
   if found_id is null then
     raise exception 'CLASS_NOT_FOUND';
@@ -264,9 +269,10 @@ begin
     raise exception 'NOT_ASSISTANT';
   end if;
 
-  select class_id into found_id
-  from public.class_assistant_codes
-  where code = upper(trim(assistant_code));
+  select k.class_id into found_id
+  from public.class_assistant_codes k
+  join public.classes c on c.id = k.class_id
+  where k.code = upper(trim(assistant_code)) and c.deleted_at is null;
 
   if found_id is null then
     raise exception 'CLASS_NOT_FOUND';
@@ -313,6 +319,76 @@ begin
 end;
 $$;
 
+-- ===== Xóa lớp, chỉ dành cho giáo viên của lớp =====
+create or replace function public.delete_class(p_class_id uuid)
+returns void
+language plpgsql
+security definer set search_path = ''
+as $$
+begin
+  if not public.is_class_teacher(p_class_id) then
+    raise exception 'NOT_CLASS_TEACHER';
+  end if;
+  update public.classes set deleted_at = now() where id = p_class_id;
+end;
+$$;
+
+create or replace function public.deleted_classes()
+returns table (id uuid, name text, deleted_at timestamptz, students integer)
+language sql stable
+security definer set search_path = ''
+as $$
+  select c.id, c.name, c.deleted_at, (
+    select count(*)::integer from public.class_members m where m.class_id = c.id
+  )
+  from public.classes c
+  where c.teacher_id = auth.uid() and c.deleted_at is not null
+  order by c.deleted_at desc;
+$$;
+
+create or replace function public.restore_class(p_class_id uuid)
+returns void
+language plpgsql
+security definer set search_path = ''
+as $$
+begin
+  update public.classes set deleted_at = null
+  where id = p_class_id and teacher_id = auth.uid() and deleted_at is not null;
+  if not found then
+    raise exception 'CLASS_NOT_FOUND';
+  end if;
+end;
+$$;
+
+-- File của lớp đã xóa. Phải dọn trước khi xóa hẳn lớp, vì xóa hẳn rồi thì không còn tìm ra nữa.
+create or replace function public.deleted_class_files(p_class_id uuid)
+returns table (bucket text, path text)
+language sql stable
+security definer set search_path = ''
+as $$
+  select o.bucket_id, o.name
+  from storage.objects o
+  join public.classes c on c.id::text = split_part(o.name, '/', 1)
+  where c.id = p_class_id and c.teacher_id = auth.uid() and c.deleted_at is not null
+    and o.bucket_id in ('homework', 'recordings', 'videos')
+  order by 1, 2;
+$$;
+
+-- Xóa hẳn: mất học sinh trong lớp, bài, điểm, điểm danh và học phí của lớp, không lấy lại được
+create or replace function public.purge_class(p_class_id uuid)
+returns void
+language plpgsql
+security definer set search_path = ''
+as $$
+begin
+  delete from public.classes
+  where id = p_class_id and teacher_id = auth.uid() and deleted_at is not null;
+  if not found then
+    raise exception 'CLASS_NOT_FOUND';
+  end if;
+end;
+$$;
+
 -- ===== Phân quyền: chỉ được đọc; mọi thay đổi đi qua các hàm ở trên =====
 alter table public.profiles enable row level security;
 alter table public.classes enable row level security;
@@ -331,6 +407,11 @@ revoke execute on function
   public.join_as_assistant(text),
   public.remove_assistant(uuid, uuid),
   public.remove_student(uuid, uuid),
+  public.delete_class(uuid),
+  public.deleted_classes(),
+  public.restore_class(uuid),
+  public.deleted_class_files(uuid),
+  public.purge_class(uuid),
   public.is_class_teacher(uuid),
   public.is_class_staff(uuid),
   public.is_my_assistant(uuid),
@@ -343,6 +424,11 @@ grant execute on function
   public.join_as_assistant(text),
   public.remove_assistant(uuid, uuid),
   public.remove_student(uuid, uuid),
+  public.delete_class(uuid),
+  public.deleted_classes(),
+  public.restore_class(uuid),
+  public.deleted_class_files(uuid),
+  public.purge_class(uuid),
   public.is_class_teacher(uuid),
   public.is_class_staff(uuid),
   public.is_my_assistant(uuid),
@@ -379,7 +465,7 @@ create policy "Teachers can view assistant code"
 drop policy if exists "Teachers and members can view class" on public.classes;
 create policy "Teachers and members can view class"
   on public.classes for select to authenticated
-  using (teacher_id = auth.uid() or public.is_class_staff(id) or public.is_class_member(id));
+  using (public.is_class_staff(id) or public.is_class_member(id));
 
 drop policy if exists "Teachers and self can view membership" on public.class_members;
 create policy "Teachers and self can view membership"
@@ -2716,6 +2802,7 @@ begin
     on s.assignment_id = a.id and s.student_id = m.student_id
   where a.stage in ('pre', 'post')
     and c.grade is null -- lớp THCS chỉ học theo Unit
+    and c.deleted_at is null
     and a.due_at < now()
     and a.due_at > now() - interval '7 days'
     and m.joined_at < a.due_at
@@ -2747,7 +2834,7 @@ begin
     a.title, a.stage, a.due_at, c.id, c.name, p.email, p.full_name
   from claimed w
   join public.assignments a on a.id = w.assignment_id
-  join public.classes c on c.id = a.class_id and c.grade is null
+  join public.classes c on c.id = a.class_id and c.grade is null and c.deleted_at is null
   join public.class_members m on m.class_id = c.id and m.student_id = w.student_id
   join public.profiles p on p.id = w.student_id
   left join public.submissions s
@@ -3455,6 +3542,7 @@ begin
     select m.student_id, string_agg(c.name, ', ' order by c.name) as class_names
     from target t
     join public.classes c on c.teacher_id = t.teacher_id and c.grade = t.grade
+      and c.deleted_at is null
     join public.class_members m on m.class_id = c.id
     group by m.student_id
   ), totals as (
@@ -3575,7 +3663,7 @@ grant select on public.notifications to authenticated;
 drop policy if exists "Notifications: own" on public.notifications;
 create policy "Notifications: own"
   on public.notifications for select to authenticated
-  using (user_id = auth.uid());
+  using (user_id = auth.uid() and public.is_class_member(class_id));
 
 -- Bỏ trống p_id là đánh dấu đã đọc hết
 create or replace function public.mark_notifications_read(p_id uuid default null)
@@ -3639,7 +3727,7 @@ begin
     select m.student_id, m.class_id, '/student/units?class=' || m.class_id || query as path
     from public.class_members m
     join public.classes c on c.id = m.class_id
-    where c.teacher_id = new.teacher_id and c.grade = new.grade
+    where c.teacher_id = new.teacher_id and c.grade = new.grade and c.deleted_at is null
   ), merged as (
     update public.notifications n set created_at = now()
     from target t

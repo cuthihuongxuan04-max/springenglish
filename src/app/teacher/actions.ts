@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import type { FormState } from "@/components/single-field-form";
 import { requireArea } from "@/lib/auth";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { gradeLabels } from "@/lib/units";
 
 // Để trống là lớp IELTS và lớp khác
@@ -96,6 +97,60 @@ export async function removeStudent(
   if (error) {
     return { error: "Không xóa được học sinh, vui lòng thử lại." };
   }
+  revalidatePath("/teacher", "layout");
+  return {};
+}
+
+// Lớp chuyển vào mục "Lớp đã xóa", khôi phục lại được
+export async function deleteClass(classId: string): Promise<FormState> {
+  const { supabase } = await requireArea("teacher");
+  const { error } = await supabase.rpc("delete_class", { p_class_id: classId });
+  if (error) {
+    return { error: "Không xóa được lớp, vui lòng thử lại." };
+  }
+  return {};
+}
+
+export async function restoreClass(classId: string): Promise<FormState> {
+  const { supabase } = await requireArea("teacher");
+  const { error } = await supabase.rpc("restore_class", {
+    p_class_id: classId,
+  });
+  if (error) {
+    return { error: "Không khôi phục được lớp, vui lòng thử lại." };
+  }
+  revalidatePath("/teacher", "layout");
+  return {};
+}
+
+// Kho file nhận tối đa 1000 đường dẫn mỗi lần, đọc danh sách cũng vậy
+const FILE_BATCH = 1000;
+
+// Xóa hẳn: dọn file trước, dọn không được thì giữ lớp lại để còn bấm lại được
+export async function purgeClass(classId: string): Promise<FormState> {
+  const { supabase } = await requireArea("teacher");
+  const failed = { error: "Chưa xóa hẳn được lớp, vui lòng thử lại." };
+  const admin = createAdminClient();
+  if (!admin) return failed;
+
+  for (;;) {
+    const { data, error } = await supabase
+      .rpc("deleted_class_files", { p_class_id: classId })
+      .limit(FILE_BATCH);
+    if (error) return failed;
+    const files = data as { bucket: string; path: string }[];
+    if (files.length === 0) break;
+    const { bucket } = files[0];
+    const { data: removed, error: removeError } = await admin.storage
+      .from(bucket)
+      .remove(
+        files.flatMap((file) => (file.bucket === bucket ? file.path : [])),
+      );
+    if (removeError || removed.length === 0) return failed;
+  }
+
+  const { error } = await supabase.rpc("purge_class", { p_class_id: classId });
+  if (error) return failed;
   revalidatePath("/teacher", "layout");
   return {};
 }

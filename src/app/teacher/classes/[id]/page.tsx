@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import ActionForm from "@/components/action-form";
 import GradeSelect from "@/components/grade-select";
 import ClassNav from "@/components/class-nav";
+import ConfirmButton from "@/components/confirm-button";
 import PageShell from "@/components/page-shell";
 import RemoveStudent from "@/components/remove-student";
 import { requireArea } from "@/lib/auth";
@@ -14,7 +15,7 @@ import {
   studentProgress,
 } from "@/lib/progress";
 import { loadUnitBank } from "@/lib/unit-bank";
-import { removeAssistant, setClassGrade } from "../../actions";
+import { deleteClass, removeAssistant, setClassGrade } from "../../actions";
 
 type Assistant = {
   assistant_id: string;
@@ -347,12 +348,22 @@ export default async function ClassPage({
         </section>
       )}
 
-      <Link
-        href="/teacher"
-        className="mt-6 inline-block text-sm font-medium text-accent-dark"
-      >
-        Về danh sách lớp
-      </Link>
+      {isTeacher && (
+        <section className="mt-8 border-t border-accent-dark/10 pt-6">
+          <h2 className="mb-1 font-medium">Xóa lớp</h2>
+          <p className="mb-3 text-sm text-foreground/70">
+            Dùng khi lớp giải tán hoặc tạo nhầm. Lớp chuyển vào mục Lớp đã xóa,
+            bạn khôi phục lại được.
+          </p>
+          <ConfirmButton
+            action={deleteClass.bind(null, id)}
+            label="Xóa lớp"
+            message={`Xóa lớp "${classRow.name}"?\n\nHọc sinh và trợ giảng sẽ không vào được lớp này nữa. Bài, điểm, điểm danh và học phí vẫn được giữ trong mục Lớp đã xóa.`}
+            danger
+            href="/teacher"
+          />
+        </section>
+      )}
     </PageShell>
   );
 }
