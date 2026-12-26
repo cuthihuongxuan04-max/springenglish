@@ -16,12 +16,13 @@ type Member = {
 type Session = {
   id: string;
   held_on: string;
-  attendance: { student_id: string; present: boolean }[];
+  attendance: { student_id: string; present: boolean; excused: boolean }[];
 };
 
 const statuses = [
   { value: "present", label: "Có mặt" },
-  { value: "absent", label: "Vắng" },
+  { value: "excused", label: "Vắng có phép" },
+  { value: "absent", label: "Vắng không phép" },
   { value: "none", label: "Không tính" },
 ];
 
@@ -71,7 +72,7 @@ export default async function AttendancePage({
         .overrideTypes<Member[], { merge: false }>(),
       supabase
         .from("class_sessions")
-        .select("id, held_on, attendance(student_id, present)")
+        .select("id, held_on, attendance(student_id, present, excused)")
         .eq("class_id", selected.id)
         .order("held_on", { ascending: false })
         .overrideTypes<Session[], { merge: false }>(),
@@ -83,7 +84,9 @@ export default async function AttendancePage({
     const record = session.attendance.find(
       (item) => item.student_id === studentId,
     );
-    return record ? (record.present ? "present" : "absent") : "none";
+    if (!record) return "none";
+    if (record.present) return "present";
+    return record.excused ? "excused" : "absent";
   }
 
   return (
@@ -143,8 +146,8 @@ export default async function AttendancePage({
             {session ? " (đã điểm danh)" : " (chưa điểm danh)"}
           </h2>
           <p className="mb-3 text-sm text-foreground/70">
-            Vắng vẫn tính học phí. Chọn &quot;Không tính&quot; nếu em ấy chưa
-            vào lớp hoặc được miễn buổi này.
+            Vắng có phép không tính tiền buổi đó, vắng không phép vẫn tính. Chọn
+            &quot;Không tính&quot; nếu em ấy chưa vào lớp.
           </p>
           <ActionForm
             key={`${selected.id}-${date}`}
@@ -161,11 +164,11 @@ export default async function AttendancePage({
                 <legend className="mb-2 break-words font-medium">
                   {member.profiles?.full_name ?? member.profiles?.email}
                 </legend>
-                <div className="flex gap-2">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {statuses.map(({ value, label }) => (
                     <label
                       key={value}
-                      className="flex-1 cursor-pointer rounded-xl border border-accent-dark/20 px-2 py-2 text-center text-sm text-foreground/70 has-checked:border-accent-dark has-checked:bg-accent-dark/10 has-checked:font-medium has-checked:text-accent-dark has-focus-visible:outline-2 has-focus-visible:outline-accent-dark"
+                      className="cursor-pointer rounded-xl border border-accent-dark/20 px-2 py-2 text-center text-sm text-foreground/70 has-checked:border-accent-dark has-checked:bg-accent-dark/10 has-checked:font-medium has-checked:text-accent-dark has-focus-visible:outline-2 has-focus-visible:outline-accent-dark"
                     >
                       <input
                         type="radio"
@@ -202,6 +205,7 @@ export default async function AttendancePage({
           <ul className="flex flex-col divide-y divide-accent-dark/10 text-sm">
             {sessions.map((item) => {
               const present = item.attendance.filter((a) => a.present).length;
+              const excused = item.attendance.filter((a) => a.excused).length;
               return (
                 <li key={item.id}>
                   <Link
@@ -216,6 +220,7 @@ export default async function AttendancePage({
                     </span>
                     <span className="text-foreground/70">
                       Có mặt {present}, vắng {item.attendance.length - present}
+                      {excused > 0 && ` (${excused} có phép)`}
                     </span>
                   </Link>
                 </li>

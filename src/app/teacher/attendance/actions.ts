@@ -22,6 +22,7 @@ export async function saveAttendance(formData: FormData): Promise<FormState> {
     p_held_on: heldOn,
     p_present: studentsWith("present"),
     p_absent: studentsWith("absent"),
+    p_excused: studentsWith("excused"),
   });
   if (error) {
     if (error.message.includes("NO_STUDENTS")) {

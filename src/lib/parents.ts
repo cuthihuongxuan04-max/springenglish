@@ -145,9 +145,10 @@ export function periodFee(days: string[], fees: Fee[]) {
   }
   return {
     amount,
-    detail: [...groups]
-      .map(([price, count]) => `${count} buổi × ${money(price)}`)
-      .join(" + "),
+    detail:
+      [...groups]
+        .map(([price, count]) => `${count} buổi × ${money(price)}`)
+        .join(" + ") || "0 buổi",
   };
 }
 
@@ -159,6 +160,7 @@ export function parentMessage({
   to,
   comment,
   fee,
+  excused,
 }: {
   studentName: string;
   className: string;
@@ -167,6 +169,8 @@ export function parentMessage({
   to: string;
   comment: string;
   fee: { amount: number; detail: string };
+  // Số buổi vắng có phép trong kỳ
+  excused: number;
 }) {
   return [
     `Kính gửi phụ huynh em ${studentName},`,
@@ -177,7 +181,14 @@ export function parentMessage({
     "",
     "HỌC PHÍ",
     `${fee.detail} = ${money(fee.amount)}`,
-    `Phụ huynh vui lòng chuyển khoản theo mã QR gửi kèm. Nội dung: ${studentName}, buổi ${sessions}.`,
+    ...(excused > 0
+      ? [`Em nghỉ có phép ${excused} buổi nên không tính học phí các buổi đó.`]
+      : []),
+    ...(fee.amount > 0
+      ? [
+          `Phụ huynh vui lòng chuyển khoản theo mã QR gửi kèm. Nội dung: ${studentName}, buổi ${sessions}.`,
+        ]
+      : []),
     "",
     "Cảm ơn phụ huynh.",
   ].join("\n");

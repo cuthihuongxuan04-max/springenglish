@@ -25,7 +25,7 @@ export type ClassData = {
   members: { student_id: string; joined_at: string }[];
   sessions: {
     held_on: string;
-    attendance: { student_id: string; present: boolean }[];
+    attendance: { student_id: string; present: boolean; excused: boolean }[];
   }[];
   assignments: {
     id: string;
@@ -69,7 +69,7 @@ export async function loadClassData(
       .eq("class_id", classId),
     supabase
       .from("class_sessions")
-      .select("held_on, attendance(student_id, present)")
+      .select("held_on, attendance(student_id, present, excused)")
       .eq("class_id", classId)
       .order("held_on")
       .overrideTypes<ClassData["sessions"], { merge: false }>(),
@@ -152,7 +152,9 @@ export type Report = Stats & {
   from: string;
   to: string;
   present: number;
+  // Tất cả buổi vắng, trong đó có excused buổi có phép
   absent: number;
+  excused: number;
   autoComment: string;
   editedComment: string | null;
 };
@@ -336,12 +338,17 @@ function skillRemark(
   ][level];
 }
 
-function attendanceLine(name: string, present: number, absent: number) {
+function attendanceLine(
+  name: string,
+  { present, absent, excused }: Pick<Report, "present" | "absent" | "excused">
+) {
   const total = present + absent;
   if (absent === 0) {
     return `${name} đi học rất đều (có mặt ${present}/${total} buổi). Gợi ý: tiếp tục giữ thói quen đi học đều.`;
   }
-  const numbers = `(có mặt ${present}/${total} buổi, vắng ${absent} buổi)`;
+  const allowed =
+    excused === 0 ? "" : excused === absent ? " có phép" : `, trong đó ${excused} buổi có phép`;
+  const numbers = `(có mặt ${present}/${total} buổi, vắng ${absent} buổi${allowed})`;
   return absent >= 3
     ? `${name} nghỉ học nhiều ${numbers}. Gợi ý: cần đi học đều hơn, và học bù nội dung các buổi đã vắng.`
     : `${name} đi học khá đều ${numbers}. Gợi ý: xem lại nội dung buổi đã vắng để không bị hổng bài.`;
@@ -416,7 +423,7 @@ export function writeComment(
   previous?: Stats
 ) {
   const lines = [
-    `Điểm danh: ${attendanceLine(name, report.present, report.absent)}`,
+    `Điểm danh: ${attendanceLine(name, report)}`,
     `BTVN: ${homeworkLine(name, report, previous)}`,
     ...testSkills.map((skill) => {
       const score = report.skillAverages[skill];
@@ -440,11 +447,11 @@ export function studentProgress(
   const own = <T extends { student_id: string }>(rows: T[]) =>
     rows.find((row) => row.student_id === studentId);
 
-  // Buổi "Không tính" không có dòng điểm danh nên không đếm; buổi vắng vẫn đếm
+  // Buổi "Không tính" không có dòng điểm danh nên không đếm; buổi vắng vẫn đếm, kể cả có phép
   const sessions = data.sessions
     .flatMap((session) => {
       const record = own(session.attendance);
-      return record ? [{ day: session.held_on, present: record.present }] : [];
+      return record ? [{ day: session.held_on, ...record }] : [];
     })
     .sort((a, b) => a.day.localeCompare(b.day));
 
@@ -522,6 +529,7 @@ export function studentProgress(
       to,
       present,
       absent: chunk.length - present,
+      excused: chunk.filter((session) => session.excused).length,
     };
     reports.push({
       ...base,

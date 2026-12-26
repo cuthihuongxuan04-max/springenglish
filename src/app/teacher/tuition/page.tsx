@@ -20,7 +20,9 @@ type Member = {
   profiles: { full_name: string | null; email: string | null } | null;
 };
 
-type Session = { attendance: { student_id: string; present: boolean }[] };
+type Session = {
+  attendance: { student_id: string; present: boolean; excused: boolean }[];
+};
 
 export default async function TuitionPage({
   searchParams,
@@ -71,7 +73,7 @@ export default async function TuitionPage({
       .overrideTypes<Member[], { merge: false }>(),
     supabase
       .from("class_sessions")
-      .select("attendance(student_id, present)")
+      .select("attendance(student_id, present, excused)")
       .eq("class_id", selected.id)
       .gte("held_on", `${month}-01`)
       .lt("held_on", `${nextMonth}-01`)
@@ -99,12 +101,15 @@ export default async function TuitionPage({
     const payment = payments.data?.find(
       (item) => item.student_id === member.student_id,
     );
+    // Vắng có phép thì không tính tiền
+    const charged = own.filter((r) => !r.excused).length;
     return {
       id: member.student_id,
       name: member.profiles?.full_name ?? member.profiles?.email,
-      charged: own.length,
-      absent: own.filter((r) => !r.present).length,
-      due: own.length * (price ?? 0),
+      charged,
+      excused: own.length - charged,
+      absent: own.filter((r) => !r.present && !r.excused).length,
+      due: charged * (price ?? 0),
       paid: payment?.amount ?? 0,
       paidAt: payment?.paid_at,
     };
@@ -254,10 +259,15 @@ export default async function TuitionPage({
                   </p>
                   <p className="text-foreground/70">
                     {row.charged} buổi
-                    {row.absent > 0 && ` (vắng ${row.absent})`}
+                    {row.absent > 0 && ` (vắng không phép ${row.absent})`}
                     {price !== undefined &&
                       ` × ${money(price)} = ${money(row.due)}`}
                   </p>
+                  {row.excused > 0 && (
+                    <p className="text-foreground/70">
+                      Vắng có phép {row.excused} buổi, không tính tiền
+                    </p>
+                  )}
                   {row.paidAt && (
                     <p className="text-accent-dark">
                       Đã đóng {money(row.paid)} ngày{" "}

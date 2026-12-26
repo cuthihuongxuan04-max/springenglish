@@ -96,16 +96,20 @@ export default async function SessionBilling({
   const periods = students.flatMap((student) => {
     const progress = studentProgress(data, student.id, student.name);
     const days = data.sessions
-      .filter((session) =>
-        session.attendance.some((item) => item.student_id === student.id)
-      )
-      .map((session) => session.held_on)
-      .sort();
+      .flatMap(({ held_on: day, attendance }) => {
+        const record = attendance.find((item) => item.student_id === student.id);
+        return record ? [{ day, excused: record.excused }] : [];
+      })
+      .sort((a, b) => a.day.localeCompare(b.day));
     waiting.push(`${student.name}: ${progress.sessionsToNextReport} buổi`);
     return progress.reports.map((report) => {
       const last = report.period * SESSIONS_PER_REPORT;
       const first = last - SESSIONS_PER_REPORT;
-      const fee = periodFee(days.slice(first, last), fees.data);
+      // Vắng có phép vẫn đếm đủ 10 buổi nhưng không tính tiền
+      const charged = days
+        .slice(first, last)
+        .flatMap(({ day, excused }) => (excused ? [] : [day]));
+      const fee = periodFee(charged, fees.data);
       return {
         key: `${student.id}-${report.period}`,
         student,
@@ -126,6 +130,7 @@ export default async function SessionBilling({
             to: formatDate(report.to),
             comment: report.editedComment ?? report.autoComment,
             fee,
+            excused: report.excused,
           }),
       };
     });
@@ -177,7 +182,10 @@ export default async function SessionBilling({
             <p>
               {fee.detail} ={" "}
               <span className="font-medium">{money(fee.amount)}</span>
-              {report.absent > 0 && ` (vắng ${report.absent} buổi)`}
+              {report.absent > report.excused &&
+                ` (vắng không phép ${report.absent - report.excused} buổi)`}
+              {report.excused > 0 &&
+                ` (vắng có phép ${report.excused} buổi, không tính tiền)`}
             </p>
           ) : (
             <p className="text-red-600">

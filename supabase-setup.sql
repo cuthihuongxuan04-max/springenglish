@@ -1576,13 +1576,17 @@ create table if not exists public.class_sessions (
   unique (class_id, held_on)
 );
 
--- Có dòng = buổi được tính tiền, dù có mặt hay vắng. Không có dòng = không tính buổi đó.
+-- Có dòng = buổi được đếm vào 10 buổi, dù có mặt hay vắng. Không có dòng = không tính buổi đó.
+-- excused: vắng có phép, vẫn đếm buổi nhưng không tính tiền.
 create table if not exists public.attendance (
   session_id uuid not null references public.class_sessions(id) on delete cascade,
   student_id uuid not null references public.profiles(id) on delete cascade,
   present boolean not null,
   primary key (session_id, student_id)
 );
+
+alter table public.attendance add column if not exists excused boolean not null default false
+  check (not (present and excused));
 
 create index if not exists attendance_student_id_idx on public.attendance (student_id);
 
@@ -1597,8 +1601,9 @@ as $$
   );
 $$;
 
+drop function if exists public.save_attendance(uuid, date, uuid[], uuid[]);
 create or replace function public.save_attendance(
-  p_class_id uuid, p_held_on date, p_present uuid[], p_absent uuid[]
+  p_class_id uuid, p_held_on date, p_present uuid[], p_absent uuid[], p_excused uuid[] default '{}'
 )
 returns void
 language plpgsql
@@ -1606,6 +1611,7 @@ security definer set search_path = ''
 as $$
 declare
   target_session uuid;
+  chosen_ids constant uuid[] := p_present || p_absent || p_excused;
 begin
   if not public.is_class_staff(p_class_id) then
     raise exception 'NOT_CLASS_STAFF';
@@ -1613,11 +1619,11 @@ begin
   if p_held_on > (now() at time zone 'Asia/Ho_Chi_Minh')::date then
     raise exception 'FUTURE_DATE';
   end if;
-  if cardinality(p_present || p_absent) = 0 then
+  if cardinality(chosen_ids) = 0 then
     raise exception 'NO_STUDENTS';
   end if;
-  if p_present && p_absent or exists (
-    select 1 from unnest(p_present || p_absent) as chosen(id)
+  if p_present && p_absent or p_present && p_excused or p_absent && p_excused or exists (
+    select 1 from unnest(chosen_ids) as chosen(id)
     where not exists (
       select 1 from public.class_members
       where class_id = p_class_id and student_id = chosen.id
@@ -1632,12 +1638,13 @@ begin
   returning id into target_session;
 
   delete from public.attendance
-  where session_id = target_session and student_id <> all (p_present || p_absent);
+  where session_id = target_session and student_id <> all (chosen_ids);
 
-  insert into public.attendance (session_id, student_id, present)
-  select target_session, id, id = any (p_present)
-  from (select distinct unnest(p_present || p_absent) as id) chosen
-  on conflict (session_id, student_id) do update set present = excluded.present;
+  insert into public.attendance (session_id, student_id, present, excused)
+  select target_session, id, id = any (p_present), id = any (p_excused)
+  from (select distinct unnest(chosen_ids) as id) chosen
+  on conflict (session_id, student_id) do update
+    set present = excluded.present, excused = excluded.excused;
 end;
 $$;
 
@@ -1740,7 +1747,7 @@ grant select on public.class_sessions, public.attendance,
 
 revoke execute on function
   public.is_session_staff(uuid),
-  public.save_attendance(uuid, date, uuid[], uuid[]),
+  public.save_attendance(uuid, date, uuid[], uuid[], uuid[]),
   public.delete_session(uuid),
   public.set_class_fee(uuid, date, integer),
   public.record_payment(uuid, uuid, date, integer),
@@ -1748,7 +1755,7 @@ revoke execute on function
 from public, anon;
 grant execute on function
   public.is_session_staff(uuid),
-  public.save_attendance(uuid, date, uuid[], uuid[]),
+  public.save_attendance(uuid, date, uuid[], uuid[], uuid[]),
   public.delete_session(uuid),
   public.set_class_fee(uuid, date, integer),
   public.record_payment(uuid, uuid, date, integer),
