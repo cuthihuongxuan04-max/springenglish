@@ -8,6 +8,7 @@ import {
   useTransition,
   type ReactNode,
 } from "react";
+import PictureLibrary from "@/components/picture-library";
 import { createClient } from "@/lib/supabase/client";
 import { shrinkImage } from "@/lib/upload-homework";
 
@@ -18,6 +19,7 @@ const URL_SECONDS = 3 * 60 * 60;
 const keyOf = (word: string) => word.trim().toLowerCase();
 
 type Images = {
+  hasPictures: boolean;
   urls: Record<string, string>;
   // Bỏ trống file là gỡ ảnh
   change: (word: string, file?: File) => Promise<void>;
@@ -28,9 +30,12 @@ const ImagesContext = createContext<Images | null>(null);
 export function WordImages({
   userId,
   words,
+  hasPictures,
   children,
 }: {
   userId: string;
+  // Có kho ảnh gợi ý hay chỉ lấy được ảnh trong máy
+  hasPictures: boolean;
   words: { word: string }[];
   children: ReactNode;
 }) {
@@ -94,7 +99,11 @@ export function WordImages({
     if (oldPath) await bucket.remove([oldPath]).catch(() => {});
   }
 
-  return <ImagesContext value={{ urls, change }}>{children}</ImagesContext>;
+  return (
+    <ImagesContext value={{ hasPictures, urls, change }}>
+      {children}
+    </ImagesContext>
+  );
 }
 
 export function WordImage({
@@ -122,6 +131,7 @@ const buttonClass =
 export function WordImageButton({ word }: { word: string }) {
   const images = useContext(ImagesContext);
   const [error, setError] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const [pending, startTransition] = useTransition();
   if (!images) return null;
   const has = Boolean(images.urls[keyOf(word)]);
@@ -139,20 +149,43 @@ export function WordImageButton({ word }: { word: string }) {
 
   return (
     <>
-      <label className={buttonClass}>
-        {pending ? "Đang lưu..." : has ? "Đổi ảnh" : "Chèn ảnh"}
-        <input
-          type="file"
-          accept="image/*"
+      {images.hasPictures ? (
+        <button
+          type="button"
+          onClick={() => setChoosing(true)}
           disabled={pending}
-          className="sr-only"
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            event.target.value = "";
-            if (file) change(file);
-          }}
+          className={buttonClass}
+        >
+          {pending ? "Đang lưu..." : has ? "Đổi ảnh" : "Chèn ảnh"}
+        </button>
+      ) : (
+        <label className={buttonClass}>
+          {pending ? "Đang lưu..." : has ? "Đổi ảnh" : "Chèn ảnh"}
+          <input
+            type="file"
+            accept="image/*"
+            disabled={pending}
+            className="sr-only"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (file) change(file);
+            }}
+          />
+        </label>
+      )}
+      {choosing && (
+        <PictureLibrary
+          word={word}
+          onPick={(file) =>
+            images.change(word, file).then(
+              () => true,
+              () => false,
+            )
+          }
+          onClose={() => setChoosing(false)}
         />
-      </label>
+      )}
       {has && !pending && (
         <button type="button" onClick={() => change()} className={buttonClass}>
           Bỏ ảnh

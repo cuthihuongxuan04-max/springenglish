@@ -3,6 +3,7 @@ import PageShell from "@/components/page-shell";
 import { WordImages } from "@/components/word-images";
 import WordList from "@/components/word-list";
 import { requireStudentClass } from "@/lib/auth";
+import { hasPictures } from "@/lib/pictures";
 import type { VocabWord } from "@/lib/vocab";
 import { removeWord } from "../actions";
 
@@ -39,7 +40,7 @@ export default async function StudentNotebookPage({
         </p>
       )}
       {words && words.length > 0 && (
-        <WordImages userId={userId} words={words}>
+        <WordImages userId={userId} words={words} hasPictures={hasPictures()}>
           <WordList
             words={words}
             tools={(word) => (
