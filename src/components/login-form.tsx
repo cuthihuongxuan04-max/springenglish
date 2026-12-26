@@ -6,12 +6,13 @@ import { useRouter } from "next/navigation";
 import Characters from "@/components/characters";
 import Logo from "@/components/logo";
 import { areaOf, toRole, type Area } from "@/lib/roles";
-import { createClient } from "@/lib/supabase/client";
+import { createClient, rememberLogin } from "@/lib/supabase/client";
 
 export default function LoginForm({ area }: { area: Area }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [remember, setRemember] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -20,11 +21,14 @@ export default function LoginForm({ area }: { area: Area }) {
     setLoading(true);
     setError(null);
 
+    rememberLogin(remember);
     const supabase = createClient();
-    const { data, error: signInError } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
+    const { data, error: signInError } = await supabase.auth.signInWithPassword(
+      {
+        email,
+        password,
+      },
+    );
 
     if (signInError || !data.user) {
       setError("Email hoặc mật khẩu không đúng.");
@@ -50,16 +54,23 @@ export default function LoginForm({ area }: { area: Area }) {
           <h1 className="text-xl font-semibold text-accent-dark">
             {area === "teacher" ? "Giáo viên, trợ giảng" : "Học sinh"} đăng nhập
           </h1>
-          <p className="text-sm text-foreground/70">Chào mừng quay lại Spring English</p>
+          <p className="text-sm text-foreground/70">
+            Chào mừng quay lại Spring English
+          </p>
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div className="flex flex-col gap-1">
-            <label htmlFor="email" className="text-sm font-medium text-foreground/80">
+            <label
+              htmlFor="email"
+              className="text-sm font-medium text-foreground/80"
+            >
               Email
             </label>
             <input
               id="email"
+              name="email"
+              autoComplete="username"
               type="email"
               required
               value={email}
@@ -69,11 +80,16 @@ export default function LoginForm({ area }: { area: Area }) {
           </div>
 
           <div className="flex flex-col gap-1">
-            <label htmlFor="password" className="text-sm font-medium text-foreground/80">
+            <label
+              htmlFor="password"
+              className="text-sm font-medium text-foreground/80"
+            >
               Mật khẩu
             </label>
             <input
               id="password"
+              name="password"
+              autoComplete="current-password"
               type="password"
               required
               value={password}
@@ -82,7 +98,21 @@ export default function LoginForm({ area }: { area: Area }) {
             />
           </div>
 
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          <label className="flex cursor-pointer items-center gap-3 py-1 text-sm font-medium text-foreground/80">
+            <input
+              type="checkbox"
+              checked={remember}
+              onChange={(e) => setRemember(e.target.checked)}
+              className="size-5 shrink-0 accent-accent-dark"
+            />
+            Lưu đăng nhập cho lần sau
+          </label>
+
+          {error && (
+            <p role="alert" className="text-sm text-red-600">
+              {error}
+            </p>
+          )}
 
           <button
             type="submit"
@@ -104,7 +134,10 @@ export default function LoginForm({ area }: { area: Area }) {
 
         <p className="mt-3 text-center text-sm text-foreground/70">
           Chưa có tài khoản?{" "}
-          <Link href={`/${area}/signup`} className="font-medium text-accent-dark">
+          <Link
+            href={`/${area}/signup`}
+            className="font-medium text-accent-dark"
+          >
             Đăng ký
           </Link>
         </p>

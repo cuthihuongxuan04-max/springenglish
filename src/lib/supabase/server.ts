@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { cache } from "react";
+import { ONCE_COOKIE, loginCookieOptions } from "@/lib/supabase/remember";
 
 // Một lượt mở trang chỉ dùng chung một kết nối
 export const createClient = cache(async () => {
@@ -16,14 +17,15 @@ export const createClient = cache(async () => {
         },
         setAll(cookiesToSet) {
           try {
+            const once = cookieStore.has(ONCE_COOKIE);
             cookiesToSet.forEach(({ name, value, options }) =>
-              cookieStore.set(name, value, options)
+              cookieStore.set(name, value, loginCookieOptions(options, once)),
             );
           } catch {
             // called from a Server Component; ignore if middleware refreshes sessions
           }
         },
       },
-    }
+    },
   );
 });

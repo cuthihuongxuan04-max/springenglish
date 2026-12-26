@@ -1,16 +1,14 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
 export default function LogoutButton() {
-  const router = useRouter();
-
   async function handleLogout() {
     const supabase = createClient();
     await supabase.auth.signOut();
-    router.push("/");
-    router.refresh();
+    // Tải lại hẳn để không còn sót trang nào của người vừa thoát
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- cố ý tải lại
+    window.location.assign("/");
   }
 
   return (
