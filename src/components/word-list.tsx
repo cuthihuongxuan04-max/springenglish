@@ -15,7 +15,7 @@ export default function WordList({
 }) {
   return (
     <ul className="flex flex-col gap-2">
-      {words.map(({ word, ipa, meaning }) => (
+      {words.map(({ word, ipa, meaning, example }) => (
         <li
           key={word}
           className="flex items-center gap-3 rounded-2xl bg-background px-4 py-3"
@@ -29,6 +29,11 @@ export default function WordList({
               </span>
             )}
             <span className="block text-sm">{meaning}</span>
+            {example && (
+              <span lang="en" className="block text-sm text-foreground/70">
+                {example}
+              </span>
+            )}
             {!pickImages && <WordImage word={word} className="mt-1 max-h-20" />}
           </span>
           {pickImages && <WordImageButton word={word} />}

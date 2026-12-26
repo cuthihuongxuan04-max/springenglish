@@ -9,6 +9,7 @@ import {
   useWordReview,
   type ModeProps,
 } from "@/components/word-review";
+import WordExample from "@/components/word-example";
 import { WordImage } from "@/components/word-images";
 import { sameWord, shuffle } from "@/lib/vocab";
 
@@ -45,6 +46,7 @@ export default function WordTyping(props: ModeProps) {
       <div className="flex min-h-36 flex-col items-center justify-center gap-3 rounded-3xl bg-background px-5 py-6 text-center [overflow-wrap:anywhere]">
         <WordImage word={card.word} className="max-h-36" />
         <span className="text-xl font-medium">{card.meaning}</span>
+        <WordExample card={card} />
         <SpeakButton word={card.word} />
       </div>
       <input

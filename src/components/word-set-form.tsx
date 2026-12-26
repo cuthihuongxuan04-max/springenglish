@@ -10,10 +10,12 @@ import {
 } from "react";
 import Field, { inputClass } from "@/components/field";
 import { ImageButton, ImagesContext, imageKey } from "@/components/word-images";
-import { readSheet } from "@/lib/read-sheet";
+import { hideWord } from "@/lib/hide-word";
+import { readSheet, readTable } from "@/lib/read-sheet";
 import {
   completeWords,
   fillWord,
+  MAX_EXAMPLE,
   MAX_WORDS,
   parseVocab,
   parseVocabTable,
@@ -89,7 +91,12 @@ export default function WordSetForm({
     const text = event.clipboardData.getData("text/plain").trim();
     if (!/[\n\t]/.test(text)) return;
     event.preventDefault();
-    const added = withKeys(parseVocab(text));
+    const added = withKeys(
+      // Chép từ Excel, Google Sheets thì các ô cách nhau bằng tab
+      text.split("\n", 1)[0].includes("\t")
+        ? parseVocabTable(readTable(text))
+        : parseVocab(text),
+    );
     setRows((current) =>
       current.flatMap((row) =>
         row.key !== key
@@ -114,7 +121,9 @@ export default function WordSetForm({
         ]);
         return;
       }
-      const kept = rows.filter(({ word, meaning }) => word || meaning);
+      const kept = rows.filter(
+        ({ word, meaning, example }) => word || meaning || example,
+      );
       const seen = new Set(kept.map(({ word }) => imageKey(word)));
       const fresh = read.filter(({ word }) => {
         const key = imageKey(word);
@@ -154,19 +163,24 @@ export default function WordSetForm({
     startTransition(async () => {
       try {
         const filled = rows
-          .map(({ word, ipa, meaning, image }) => ({
+          .map(({ word, ipa, meaning, example, image }) => ({
             word: tidy(word),
             ipa,
             meaning: meaning.normalize("NFC").trim(),
+            ...(example?.trim() && {
+              example: example.normalize("NFC").trim(),
+            }),
             ...(image && { image }),
           }))
-          .filter(({ word, meaning }) => word || meaning);
+          .filter(({ word, meaning, example }) => word || meaning || example);
         const { words, problems } = await completeWords(
           filled.filter(({ word }) => word),
         );
-        for (const { word, meaning } of filled) {
+        for (const { word, meaning, example } of filled) {
           if (!word)
-            problems.push(`Nghĩa "${meaning.slice(0, 30)}" chưa có từ`);
+            problems.push(
+              `Dòng "${(meaning || example || "").slice(0, 30)}" chưa có từ`,
+            );
         }
         if (filled.length === 0) problems.push("Thêm ít nhất một từ nhé");
         if (problems.length > 0) return setProblems(problems);
@@ -314,6 +328,26 @@ export default function WordSetForm({
             >
               ×
             </button>
+            <div className="max-sm:col-span-2 sm:col-span-4">
+              <input
+                value={row.example ?? ""}
+                onChange={(event) =>
+                  change(row.key, { example: event.target.value })
+                }
+                maxLength={MAX_EXAMPLE}
+                lang="en"
+                autoComplete="off"
+                aria-label={`Ví dụ ${index + 1}`}
+                placeholder="Ví dụ, thẻ sẽ tự đục từ này"
+                className={`${inputClass} w-full`}
+              />
+              {missesWord(row) && (
+                <p className="mt-1 text-sm text-foreground/70">
+                  Câu này chưa có từ &quot;{row.word.trim()}&quot; nên thẻ không
+                  đục được.
+                </p>
+              )}
+            </div>
           </li>
         ))}
       </ul>
@@ -352,5 +386,10 @@ export default function WordSetForm({
 
 const empty: VocabWord = { word: "", ipa: "", meaning: "" };
 const blankWords = () => Array.from({ length: 4 }, () => empty);
+const missesWord = ({ word, example }: VocabWord) =>
+  Boolean(word.trim() && example?.trim()) &&
+  // Tự gõ sẵn chỗ trống thì thôi
+  !example!.includes("__") &&
+  hideWord(example!, word) === example;
 const tidy = (word: string) =>
   word.normalize("NFC").replace(/\s+/g, " ").trim();

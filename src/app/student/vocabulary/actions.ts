@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import type { FormState } from "@/components/single-field-form";
 import { requireArea } from "@/lib/auth";
-import type { VocabWord } from "@/lib/vocab";
+import { MAX_EXAMPLE, type VocabWord } from "@/lib/vocab";
 
 export async function removeWord(word: string): Promise<FormState> {
   const { supabase } = await requireArea("student");
@@ -23,6 +23,16 @@ export async function saveWordSet(input: {
   const title = input.title.trim();
   if (!title || title.length > 200) {
     return { error: "Tên bộ từ cần có từ 1 đến 200 ký tự." };
+  }
+  // Database không kiểm tra ví dụ
+  if (
+    input.words.some(
+      ({ example }) =>
+        example !== undefined &&
+        (typeof example !== "string" || example.length > MAX_EXAMPLE),
+    )
+  ) {
+    return { error: "Có câu ví dụ dài quá, em viết ngắn lại nhé." };
   }
   const { data, error } = await supabase.rpc("save_word_set", {
     p_id: input.id,

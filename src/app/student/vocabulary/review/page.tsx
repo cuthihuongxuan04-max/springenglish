@@ -4,6 +4,7 @@ import { WordImages } from "@/components/word-images";
 import { requireStudentClass } from "@/lib/auth";
 import { todayInVietnam } from "@/lib/dates";
 import type { VocabWord } from "@/lib/vocab";
+import { addExtras } from "@/lib/word-extras";
 
 // Mỗi lượt ôn không quá dài, hết lượt thì vào ôn tiếp
 const MAX_PER_ROUND = 30;
@@ -14,7 +15,7 @@ export default async function StudentReviewWordsPage({
   const { supabase, userId, studentClass } = await requireStudentClass(
     (await searchParams).class,
   );
-  const { data: words } = await supabase
+  const { data } = await supabase
     .from("word_cards")
     .select("word, ipa, meaning")
     .lte("due_on", todayInVietnam())
@@ -22,6 +23,7 @@ export default async function StudentReviewWordsPage({
     .order("word")
     .limit(MAX_PER_ROUND)
     .overrideTypes<VocabWord[], { merge: false }>();
+  const words = await addExtras(supabase, data);
   const listPath = `/student/vocabulary?class=${studentClass.id}`;
 
   return (

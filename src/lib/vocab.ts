@@ -1,10 +1,13 @@
 import { lookUp } from "@/lib/dictionary";
+import { hideWord } from "@/lib/hide-word";
 
 // image: ảnh giáo viên chọn cho cả lớp, là đường dẫn trong kho file bài tập
 export type VocabWord = {
   word: string;
   ipa: string;
   meaning: string;
+  // Câu ví dụ đầy đủ, lúc hiện trên thẻ mới đục từ đang học
+  example?: string;
   image?: string;
 };
 export type VocabSet = { id: string; title: string; words: VocabWord[] };
@@ -13,6 +16,7 @@ export type VocabSet = { id: string; title: string; words: VocabWord[] };
 export type VocabSetSummary = { id: string; title: string; word_count: number };
 
 export const MAX_WORDS = 200;
+export const MAX_EXAMPLE = 300;
 
 // Cách viết tắt loại từ dùng chung cho cả web
 const KINDS: Record<string, string> = {
@@ -71,6 +75,19 @@ export function parseVocabLine(line: string): VocabWord | null {
         index > 0 && shortKind.get(cell.replace(/\.$/, "").toLowerCase());
       return kind ? `(${kind})` : cell;
     });
+  // Ô cuối là câu có chứa từ đang học thì đó là ví dụ: "police | cảnh sát | Call the police!"
+  let example = "";
+  const last = cells.at(-1) ?? "";
+  if (
+    /\s/.test(last) &&
+    cells
+      .slice(1, -1)
+      .some((cell) => cell.replace(KIND, "").replace(IPA, "").trim()) &&
+    hideWord(last, cells[0].replace(KIND, "")) !== last
+  ) {
+    example = last;
+    cells.pop();
+  }
   const text = cells.join("\t").replace(/^(\d+[.)]|[-•*+])\s*/, "");
   if (!text) return null;
 
@@ -101,7 +118,7 @@ export function parseVocabLine(line: string): VocabWord | null {
     word = word.slice(0, kind.index);
     meaning = clean(`${kind[1]} ${meaning}`);
   }
-  return word ? { word, ipa, meaning } : null;
+  return word ? { word, ipa, meaning, ...(example && { example }) } : null;
 }
 
 function splitWord(text: string): [string, string] {
@@ -120,6 +137,7 @@ const COLUMNS = {
   word: /^(từ|từ (tiếng anh|vựng|mới)|tiếng anh|(new )?words?|terms?|vocabulary|english)$/i,
   kind: /^(loại từ|từ loại|type|part of speech)$/i,
   ipa: /^(phiên âm|ipa|pronunciation)$/i,
+  example: /^(ví dụ|câu ví dụ|examples?|example sentences?|sentences?)$/i,
   meaning:
     /^(nghĩa|nghĩa tiếng việt|tiếng việt|meanings?|definitions?|vietnamese)$/i,
 };
@@ -142,12 +160,18 @@ export function parseVocabTable(table: string[][]): VocabWord[] {
     word: find(rows[top], "word"),
     kind: find(rows[top], "kind"),
     ipa: find(rows[top], "ipa"),
+    example: find(rows[top], "example"),
     meaning: find(rows[top], "meaning"),
   };
   return rows.slice(top + 1).flatMap((row) => {
     const word = row[at.word] ?? "";
     const meaning = row[at.meaning] ?? "";
-    if (!word) return meaning ? [{ word, ipa: "", meaning }] : [];
+    const example = row[at.example] ?? "";
+    if (!word) {
+      return meaning || example
+        ? [{ word, ipa: "", meaning, ...(example && { example }) }]
+        : [];
+    }
     // Từ là con số thì đừng hiểu nhầm thành số thứ tự
     const parsed = /^\d+$/.test(word)
       ? { word, ipa: "", meaning }
@@ -161,6 +185,7 @@ export function parseVocabTable(table: string[][]): VocabWord[] {
       {
         ...parsed,
         ipa: ipa || parsed.ipa,
+        ...(example && { example }),
         meaning:
           kind && parsed.meaning && !parsed.meaning.startsWith("(")
             ? `(${kind}) ${parsed.meaning}`
@@ -200,6 +225,8 @@ export async function completeWords(items: VocabWord[]) {
       problems.push(`"${item.word.slice(0, 30)}..." dài quá`);
     } else if (item.meaning.length > 500 || item.ipa.length > 100) {
       problems.push(`"${item.word}" có nghĩa hoặc phiên âm dài quá`);
+    } else if (item.example && item.example.length > MAX_EXAMPLE) {
+      problems.push(`Ví dụ của "${item.word}" dài quá`);
     } else words.push(item);
   }
   if (words.length > MAX_WORDS) {

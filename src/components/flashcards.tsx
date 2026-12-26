@@ -8,6 +8,7 @@ import {
   useWordReview,
   type ModeProps,
 } from "@/components/word-review";
+import WordExample from "@/components/word-example";
 import { WordImage } from "@/components/word-images";
 import { shuffle } from "@/lib/vocab";
 
@@ -53,6 +54,7 @@ export default function Flashcards(props: ModeProps) {
     <>
       <WordImage word={card.word} className="max-h-44" />
       <span className="text-xl font-medium sm:text-2xl">{card.meaning}</span>
+      <WordExample card={card} />
     </>
   );
   return (

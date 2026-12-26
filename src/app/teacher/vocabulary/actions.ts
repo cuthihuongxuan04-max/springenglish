@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import type { FormState } from "@/components/single-field-form";
 import { requireArea } from "@/lib/auth";
 import { HOMEWORK_BUCKET } from "@/lib/homework";
-import type { VocabWord } from "@/lib/vocab";
+import { MAX_EXAMPLE, type VocabWord } from "@/lib/vocab";
 
 type Client = Awaited<ReturnType<typeof requireArea>>["supabase"];
 
@@ -36,6 +36,16 @@ export async function saveVocabSet(input: {
   const title = input.title.trim();
   if (!title || title.length > 200) {
     return { error: "Tên bộ từ cần có từ 1 đến 200 ký tự." };
+  }
+  // Database không kiểm tra ví dụ
+  if (
+    input.words.some(
+      ({ example }) =>
+        example !== undefined &&
+        (typeof example !== "string" || example.length > MAX_EXAMPLE),
+    )
+  ) {
+    return { error: "Có câu ví dụ dài quá, vui lòng viết ngắn lại." };
   }
   const folder = `${input.classId}/document/`;
   if (

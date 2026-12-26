@@ -8,6 +8,7 @@ import {
   useWordReview,
   type ModeProps,
 } from "@/components/word-review";
+import WordExample from "@/components/word-example";
 import { WordImage } from "@/components/word-images";
 import { makeQuiz } from "@/lib/vocab";
 
@@ -59,6 +60,7 @@ export default function WordQuiz(
           <>
             <WordImage word={card.word} className="max-h-36" />
             <span className="text-xl font-medium">{card.meaning}</span>
+            <WordExample card={card} />
           </>
         )}
       </div>

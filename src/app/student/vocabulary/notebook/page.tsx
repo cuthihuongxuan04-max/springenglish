@@ -4,6 +4,7 @@ import { WordImages } from "@/components/word-images";
 import WordList from "@/components/word-list";
 import { requireStudentClass } from "@/lib/auth";
 import type { VocabWord } from "@/lib/vocab";
+import { addExtras } from "@/lib/word-extras";
 import { removeWord } from "../actions";
 
 export default async function StudentNotebookPage({
@@ -12,12 +13,13 @@ export default async function StudentNotebookPage({
   const { supabase, userId, studentClass } = await requireStudentClass(
     (await searchParams).class,
   );
-  const { data: words } = await supabase
+  const { data } = await supabase
     .from("word_cards")
     .select("word, ipa, meaning")
     .eq("saved", true)
     .order("created_at", { ascending: false })
     .overrideTypes<VocabWord[], { merge: false }>();
+  const words = await addExtras(supabase, data);
 
   return (
     <PageShell
