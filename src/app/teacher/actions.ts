@@ -63,7 +63,7 @@ export async function setClassGrade(formData: FormData): Promise<FormState> {
     return { error: "Không đổi được loại lớp, vui lòng thử lại." };
   }
 
-  revalidatePath(`/teacher/classes/${classId}`);
+  revalidatePath("/teacher", "layout");
   return { success: "Đã đổi loại lớp." };
 }
 
@@ -100,7 +100,7 @@ export async function removeAssistant(formData: FormData): Promise<FormState> {
     return { error: "Không xóa được trợ giảng, vui lòng thử lại." };
   }
 
-  revalidatePath(`/teacher/classes/${classId}`);
+  revalidatePath("/teacher", "layout");
   return { success: "Đã xóa trợ giảng khỏi lớp." };
 }
 

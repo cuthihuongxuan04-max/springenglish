@@ -4,7 +4,7 @@ import type { Role } from "@/lib/roles";
 const STUDENTS = "/teacher/classes";
 
 // Lớp THCS (units: true) chỉ học theo Unit, không điểm danh và không thu học phí.
-// Trợ giảng không xem học phí.
+// Trợ giảng không xem học phí và thông tin lớp.
 type Item = {
   label: string;
   path: string;
@@ -25,6 +25,7 @@ const groups: { name: string; items: Item[] }[] = [
         teacherOnly: true,
       },
       { label: "Thông báo", path: "/teacher/news" },
+      { label: "Thông tin lớp", path: "/teacher/info", teacherOnly: true },
     ],
   },
   {
