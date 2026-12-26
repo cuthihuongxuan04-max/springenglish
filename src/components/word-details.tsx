@@ -9,10 +9,12 @@ import type { VocabWord } from "@/lib/vocab";
 export default function WordDetails({
   label,
   words,
+  pickImages,
   setId,
 }: {
   label: ReactNode;
   words?: VocabWord[];
+  pickImages?: boolean;
   setId?: string;
 }) {
   const [opened, setOpened] = useState(false);
@@ -39,7 +41,9 @@ export default function WordDetails({
         {label}
       </summary>
       <div className="mt-3">
-        {opened && loaded && <WordList words={loaded} />}
+        {opened && loaded && (
+          <WordList words={loaded} pickImages={pickImages} />
+        )}
         {opened && !loaded && (
           <p className="text-sm text-foreground/70">
             {failed

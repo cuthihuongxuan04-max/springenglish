@@ -8,7 +8,7 @@ import {
   useWordReview,
   type ModeProps,
 } from "@/components/word-review";
-import { WordImage, WordImageButton } from "@/components/word-images";
+import { WordImage } from "@/components/word-images";
 import { shuffle } from "@/lib/vocab";
 
 const faceClass =
@@ -125,7 +125,6 @@ export default function Flashcards(props: ModeProps) {
         >
           Hiện nghĩa trước
         </button>
-        <WordImageButton key={card.word} word={card.word} />
       </div>
       {notice}
     </div>

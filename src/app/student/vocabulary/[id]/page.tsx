@@ -31,7 +31,12 @@ export default async function StudentVocabSetPage({
       subtitle={studentClass.name}
       studentClass={studentClass}
     >
-      <VocabStudy userId={userId} words={set.words} backHref={listPath} />
+      <VocabStudy
+        pickImages
+        userId={userId}
+        words={set.words}
+        backHref={listPath}
+      />
     </PageShell>
   );
 }

@@ -1,5 +1,7 @@
 import Link from "next/link";
 import PageShell from "@/components/page-shell";
+import { WordImages } from "@/components/word-images";
+import WordSetForm from "@/components/word-set-form";
 import { requireStudentClass, studentClassPath } from "@/lib/auth";
 import { todayInVietnam } from "@/lib/dates";
 import type { VocabSetSummary } from "@/lib/vocab";
@@ -7,7 +9,7 @@ import type { VocabSetSummary } from "@/lib/vocab";
 export default async function StudentVocabularyPage({
   searchParams,
 }: PageProps<"/student/vocabulary">) {
-  const { supabase, studentClass } = await requireStudentClass(
+  const { supabase, userId, studentClass } = await requireStudentClass(
     (await searchParams).class,
   );
   const [{ data: sets }, { data: ownSets }, { count: due }, { count: saved }] =
@@ -70,15 +72,17 @@ export default async function StudentVocabularyPage({
         empty="Lớp chưa có bộ từ nào."
         hrefOf={(id) => `/student/vocabulary/${id}`}
       />
-      <div className="mb-3 mt-8 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-medium">Bộ từ của em</h2>
-        <Link
-          href={`/student/vocabulary/edit${query}`}
-          className="rounded-full bg-accent-dark px-5 py-2.5 text-sm font-medium text-white"
-        >
+      <h2 className="mb-3 mt-8 font-medium">Bộ từ của em</h2>
+      <details className="mb-3 rounded-2xl border border-accent-dark/20 px-4 py-3">
+        <summary className="cursor-pointer font-medium text-accent-dark">
           Tạo bộ từ
-        </Link>
-      </div>
+        </summary>
+        <div className="mt-4">
+          <WordImages userId={userId} words={[]}>
+            <WordSetForm classId={studentClass.id} />
+          </WordImages>
+        </div>
+      </details>
       <SetLinks
         sets={ownSets}
         empty="Em tự tạo bộ từ, hoặc lưu từ khi làm bài đọc, bài nghe thì web tự xếp vào bộ mang tên bài đó."

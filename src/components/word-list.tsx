@@ -5,9 +5,12 @@ import type { VocabWord } from "@/lib/vocab";
 
 export default function WordList({
   words,
+  pickImages = false,
   tools,
 }: {
   words: VocabWord[];
+  // Có nút máy ảnh để chọn ảnh cho từng từ, chỉ dùng bên trong WordImages
+  pickImages?: boolean;
   tools?: (word: string) => ReactNode;
 }) {
   return (
@@ -26,11 +29,9 @@ export default function WordList({
               </span>
             )}
             <span className="block text-sm">{meaning}</span>
-            <span className="mt-1 flex flex-wrap items-center gap-2 text-xs empty:hidden">
-              <WordImage word={word} className="max-h-20" />
-              <WordImageButton word={word} />
-            </span>
+            {!pickImages && <WordImage word={word} className="mt-1 max-h-20" />}
           </span>
+          {pickImages && <WordImageButton word={word} />}
           {tools?.(word)}
         </li>
       ))}

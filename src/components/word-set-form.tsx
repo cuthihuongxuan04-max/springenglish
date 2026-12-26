@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import {
+  useContext,
   useRef,
   useState,
   useTransition,
@@ -10,6 +11,7 @@ import {
 } from "react";
 import { saveWordSet } from "@/app/student/vocabulary/actions";
 import Field, { inputClass } from "@/components/field";
+import { ImageButton, ImagesContext, imageKey } from "@/components/word-images";
 import { lookUp } from "@/lib/dictionary";
 import {
   completeWords,
@@ -19,9 +21,11 @@ import {
   type VocabWord,
 } from "@/lib/vocab";
 
-type Row = VocabWord & { key: number };
+// image: ảnh vừa chọn, bấm Lưu bộ từ mới gửi đi
+type Row = VocabWord & { key: number; image?: { file: File; url: string } };
 
-// Học sinh tự tạo bộ từ: mỗi dòng một thẻ, bỏ trống nghĩa thì web tra giúp
+// Học sinh tự tạo bộ từ: mỗi dòng một thẻ, bỏ trống nghĩa thì web tra giúp.
+// Phải nằm trong WordImages để chọn được ảnh.
 export default function WordSetForm({
   classId,
   set,
@@ -30,6 +34,7 @@ export default function WordSetForm({
   set?: VocabSet;
 }) {
   const router = useRouter();
+  const images = useContext(ImagesContext)!;
   const nextKey = useRef(1000);
   const [title, setTitle] = useState(set?.title ?? "");
   const [rows, setRows] = useState<Row[]>(() =>
@@ -41,7 +46,7 @@ export default function WordSetForm({
   const [problems, setProblems] = useState<string[]>([]);
   const [pending, startTransition] = useTransition();
 
-  const change = (key: number, next: Partial<VocabWord>) =>
+  const change = (key: number, next: Partial<Row>) =>
     setRows((current) =>
       current.map((row) => (row.key === key ? { ...row, ...next } : row)),
     );
@@ -110,6 +115,20 @@ export default function WordSetForm({
         }
         if (filled.length === 0) problems.push("Em thêm ít nhất một từ nhé");
         if (problems.length > 0) return setProblems(problems);
+        // Gửi ảnh trước, ảnh nào hỏng thì em còn ở đây để chọn lại
+        const failed = await Promise.all(
+          rows.map(async ({ key, word, image }) => {
+            if (!word.trim() || !image) return [];
+            try {
+              await images.change(word, image.file);
+              change(key, { image: undefined });
+              return [];
+            } catch {
+              return [`Chưa lưu được ảnh của "${word}", em thử lại nhé`];
+            }
+          }),
+        );
+        if (failed.flat().length > 0) return setProblems(failed.flat());
         const result = await saveWordSet({ id: set?.id ?? null, title, words });
         if (result.id) {
           router.push(`/student/vocabulary/mine/${result.id}?class=${classId}`);
@@ -139,7 +158,7 @@ export default function WordSetForm({
         {rows.map((row, index) => (
           <li
             key={row.key}
-            className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 rounded-2xl bg-background p-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto]"
+            className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 rounded-2xl bg-background p-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto_auto]"
           >
             <input
               value={row.word}
@@ -166,7 +185,18 @@ export default function WordSetForm({
               autoComplete="off"
               aria-label={`Nghĩa ${index + 1}`}
               placeholder="Nghĩa"
-              className={`${inputClass} max-sm:col-span-2 max-sm:row-start-2`}
+              className={`${inputClass} max-sm:row-start-2`}
+            />
+            <ImageButton
+              word={row.word.trim()}
+              url={row.image?.url ?? images.urls[imageKey(row.word)]}
+              onChange={async (file) => {
+                if (file) {
+                  const image = { file, url: URL.createObjectURL(file) };
+                  change(row.key, { image });
+                } else if (row.image) change(row.key, { image: undefined });
+                else await images.change(row.word);
+              }}
             />
             <button
               type="button"
@@ -176,7 +206,7 @@ export default function WordSetForm({
                   current.filter(({ key }) => key !== row.key),
                 )
               }
-              className="size-11 rounded-full text-xl text-foreground/60 hover:bg-card hover:text-red-600"
+              className="size-11 rounded-full text-xl max-sm:col-start-2 max-sm:row-start-1 text-foreground/60 hover:bg-card hover:text-red-600"
             >
               ×
             </button>
