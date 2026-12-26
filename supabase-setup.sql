@@ -4120,6 +4120,39 @@ create table if not exists public.word_cards (
 );
 create index if not exists word_cards_due_idx on public.word_cards (student_id, due_on);
 
+-- Bộ từ riêng của từng học sinh: em tự tạo, hoặc web tự gom từ em lưu khi làm một bài (assignment_id)
+create table if not exists public.student_word_sets (
+  id uuid primary key default gen_random_uuid(),
+  student_id uuid not null references public.profiles(id) on delete cascade,
+  assignment_id uuid references public.assignments(id) on delete set null,
+  title text not null check (char_length(title) between 1 and 200),
+  words jsonb not null,
+  word_count integer generated always as (jsonb_array_length(words)) stored,
+  created_at timestamptz not null default now(),
+  unique (student_id, assignment_id)
+);
+
+-- Mỗi bộ từ 1 đến 200 từ, từ nào cũng phải có nghĩa
+create or replace function private.check_words(p_words jsonb)
+returns void
+language plpgsql immutable
+set search_path = ''
+as $$
+begin
+  if jsonb_typeof(p_words) is distinct from 'array' then
+    raise exception 'INVALID_WORDS';
+  end if;
+  if jsonb_array_length(p_words) not between 1 and 200 or exists (
+    select 1 from jsonb_array_elements(p_words) w
+    where char_length(coalesce(trim(w->>'word'), '')) not between 1 and 100
+      or char_length(coalesce(w->>'ipa', '')) > 100
+      or char_length(coalesce(trim(w->>'meaning'), '')) not between 1 and 500
+  ) then
+    raise exception 'INVALID_WORDS';
+  end if;
+end;
+$$;
+
 -- Bỏ trống p_id là tạo bộ mới
 create or replace function public.save_vocab_set(
   p_id uuid, p_class_id uuid, p_title text, p_words jsonb
@@ -4134,17 +4167,7 @@ begin
   if not public.is_class_staff(p_class_id) then
     raise exception 'NOT_CLASS_STAFF';
   end if;
-  if jsonb_typeof(p_words) is distinct from 'array' then
-    raise exception 'INVALID_WORDS';
-  end if;
-  if jsonb_array_length(p_words) not between 1 and 200 or exists (
-    select 1 from jsonb_array_elements(p_words) w
-    where char_length(coalesce(trim(w->>'word'), '')) not between 1 and 100
-      or char_length(coalesce(w->>'ipa', '')) > 100
-      or char_length(coalesce(trim(w->>'meaning'), '')) not between 1 and 500
-  ) then
-    raise exception 'INVALID_WORDS';
-  end if;
+  perform private.check_words(p_words);
 
   if p_id is null then
     insert into public.vocab_sets (class_id, title, words)
@@ -4209,28 +4232,129 @@ begin
 end;
 $$;
 
-create or replace function public.save_word(p_word text, p_ipa text, p_meaning text)
+-- Lưu khi đang làm bài nào thì từ vào luôn bộ mang tên bài đó
+drop function if exists public.save_word(text, text, text);
+create or replace function public.save_word(
+  p_word text, p_ipa text, p_meaning text, p_assignment_id uuid default null
+)
+returns void
+language plpgsql
+security definer set search_path = ''
+as $$
+declare
+  target_word constant text := lower(trim(p_word));
+  set_title text;
+begin
+  perform private.check_word_owner(p_word);
+  insert into public.word_cards (student_id, word, ipa, meaning, saved, due_on)
+  values (auth.uid(), target_word, coalesce(p_ipa, ''), trim(p_meaning), true,
+    private.today())
+  on conflict (student_id, word) do update set saved = true;
+
+  if p_assignment_id is null then
+    return;
+  end if;
+  select left(title, 200) into set_title from public.assignments
+  where id = p_assignment_id and public.is_class_member(class_id);
+  if set_title is null then
+    raise exception 'ASSIGNMENT_NOT_FOUND';
+  end if;
+  insert into public.student_word_sets as s (student_id, assignment_id, title, words)
+  values (auth.uid(), p_assignment_id, set_title, jsonb_build_array(jsonb_build_object(
+    'word', target_word, 'ipa', coalesce(p_ipa, ''), 'meaning', trim(p_meaning))))
+  on conflict (student_id, assignment_id) do update set words = s.words || excluded.words
+  where s.word_count < 200 and not exists (
+    select 1 from jsonb_array_elements(s.words) w where lower(w->>'word') = target_word
+  );
+end;
+$$;
+
+-- Bỏ khỏi sổ và khỏi các bộ gom từ bài học. Bộ em tự tạo thì giữ nguyên.
+-- Từ có trong bộ của lớp thì lần ôn sau vẫn hiện lại.
+create or replace function public.remove_word(p_word text)
+returns void
+language plpgsql
+security definer set search_path = ''
+as $$
+declare
+  target_word constant text := lower(trim(p_word));
+begin
+  delete from public.word_cards where student_id = auth.uid() and word = target_word;
+  update public.student_word_sets set words = coalesce((
+    select jsonb_agg(w order by place)
+    from jsonb_array_elements(words) with ordinality as item (w, place)
+    where lower(w->>'word') <> target_word
+  ), '[]')
+  where student_id = auth.uid() and assignment_id is not null and exists (
+    select 1 from jsonb_array_elements(words) w where lower(w->>'word') = target_word
+  );
+  delete from public.student_word_sets
+  where student_id = auth.uid() and assignment_id is not null and word_count = 0;
+end;
+$$;
+
+-- Bộ từ em tự tạo hoặc sửa. Bỏ trống p_id là tạo bộ mới.
+create or replace function public.save_word_set(p_id uuid, p_title text, p_words jsonb)
+returns uuid
+language plpgsql
+security definer set search_path = ''
+as $$
+declare
+  target_id uuid := p_id;
+begin
+  if not exists (
+    select 1 from public.profiles where id = auth.uid() and role = 'student'
+  ) then
+    raise exception 'NOT_STUDENT';
+  end if;
+  perform private.check_words(p_words);
+  if p_id is null then
+    if (select count(*) from public.student_word_sets where student_id = auth.uid()) >= 500 then
+      raise exception 'TOO_MANY_SETS';
+    end if;
+    insert into public.student_word_sets (student_id, title, words)
+    values (auth.uid(), trim(p_title), p_words) returning id into target_id;
+  else
+    update public.student_word_sets set title = trim(p_title), words = p_words
+    where id = p_id and student_id = auth.uid();
+    if not found then
+      raise exception 'SET_NOT_FOUND';
+    end if;
+  end if;
+  return target_id;
+end;
+$$;
+
+-- Từ đã lưu vẫn còn trong sổ
+create or replace function public.delete_word_set(p_id uuid)
 returns void
 language plpgsql
 security definer set search_path = ''
 as $$
 begin
-  perform private.check_word_owner(p_word);
-  insert into public.word_cards (student_id, word, ipa, meaning, saved, due_on)
-  values (auth.uid(), lower(trim(p_word)), coalesce(p_ipa, ''), trim(p_meaning), true,
-    private.today())
-  on conflict (student_id, word) do update set saved = true;
+  delete from public.student_word_sets where id = p_id and student_id = auth.uid();
+  if not found then
+    raise exception 'SET_NOT_FOUND';
+  end if;
 end;
 $$;
 
--- Bỏ khỏi sổ. Từ có trong bộ của lớp thì lần ôn sau vẫn hiện lại.
-create or replace function public.remove_word(p_word text)
-returns void
-language sql
-security definer set search_path = ''
-as $$
-  delete from public.word_cards where student_id = auth.uid() and word = lower(trim(p_word));
-$$;
+alter table public.student_word_sets enable row level security;
+revoke all on public.student_word_sets from anon, authenticated;
+grant select on public.student_word_sets to authenticated;
+drop policy if exists "Student word sets: own" on public.student_word_sets;
+create policy "Student word sets: own"
+  on public.student_word_sets for select to authenticated
+  using (student_id = auth.uid());
+revoke execute on function private.check_words(jsonb) from public, anon, authenticated;
+revoke execute on function
+  public.save_word(text, text, text, uuid), public.remove_word(text),
+  public.save_word_set(uuid, text, jsonb), public.delete_word_set(uuid)
+from public, anon;
+grant execute on function
+  public.save_word(text, text, text, uuid), public.remove_word(text),
+  public.save_word_set(uuid, text, jsonb), public.delete_word_set(uuid)
+to authenticated;
 
 -- ===== Chuỗi ngày học =====
 -- Có dòng = hôm đó em có làm bài hoặc ôn từ, ở bất kỳ lớp nào
@@ -4348,12 +4472,10 @@ create policy "Word cards: own"
 
 revoke execute on function
   public.save_vocab_set(uuid, uuid, text, jsonb), public.delete_vocab_set(uuid),
-  public.save_word(text, text, text), public.remove_word(text),
   public.review_word(text, text, text, boolean), public.my_streak()
 from public, anon;
 grant execute on function
   public.save_vocab_set(uuid, uuid, text, jsonb), public.delete_vocab_set(uuid),
-  public.save_word(text, text, text), public.remove_word(text),
   public.review_word(text, text, text, boolean), public.my_streak()
 to authenticated;
 

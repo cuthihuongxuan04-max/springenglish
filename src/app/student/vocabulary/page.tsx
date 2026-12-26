@@ -10,22 +10,28 @@ export default async function StudentVocabularyPage({
   const { supabase, studentClass } = await requireStudentClass(
     (await searchParams).class,
   );
-  const [{ data: sets }, { count: due }, { count: saved }] = await Promise.all([
-    supabase
-      .from("vocab_sets")
-      .select("id, title, word_count")
-      .eq("class_id", studentClass.id)
-      .order("created_at", { ascending: false })
-      .overrideTypes<VocabSetSummary[], { merge: false }>(),
-    supabase
-      .from("word_cards")
-      .select("word", { count: "exact", head: true })
-      .lte("due_on", todayInVietnam()),
-    supabase
-      .from("word_cards")
-      .select("word", { count: "exact", head: true })
-      .eq("saved", true),
-  ]);
+  const [{ data: sets }, { data: ownSets }, { count: due }, { count: saved }] =
+    await Promise.all([
+      supabase
+        .from("vocab_sets")
+        .select("id, title, word_count")
+        .eq("class_id", studentClass.id)
+        .order("created_at", { ascending: false })
+        .overrideTypes<VocabSetSummary[], { merge: false }>(),
+      supabase
+        .from("student_word_sets")
+        .select("id, title, word_count")
+        .order("created_at", { ascending: false })
+        .overrideTypes<VocabSetSummary[], { merge: false }>(),
+      supabase
+        .from("word_cards")
+        .select("word", { count: "exact", head: true })
+        .lte("due_on", todayInVietnam()),
+      supabase
+        .from("word_cards")
+        .select("word", { count: "exact", head: true })
+        .eq("saved", true),
+    ]);
   const query = `?class=${studentClass.id}`;
 
   return (
@@ -59,29 +65,63 @@ export default async function StudentVocabularyPage({
         </Link>
       </div>
       <h2 className="mb-3 font-medium">Bộ từ của lớp</h2>
-      {!sets && (
-        <p className="text-sm text-red-600">
-          Không tải được từ vựng, em tải lại trang nhé.
-        </p>
-      )}
-      {sets?.length === 0 && (
-        <p className="text-sm text-foreground/70">Lớp chưa có bộ từ nào.</p>
-      )}
-      <ul className="grid gap-3 sm:grid-cols-2">
-        {sets?.map(({ id, title, word_count }) => (
-          <li key={id}>
-            <Link
-              href={`/student/vocabulary/${id}`}
-              className="flex h-full items-center justify-between gap-3 rounded-2xl bg-background px-5 py-4 font-medium text-accent-dark hover:bg-accent/40"
-            >
-              <span className="min-w-0 break-words">{title}</span>
-              <span className="shrink-0 text-sm font-normal">
-                {word_count} từ
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <SetLinks
+        sets={sets}
+        empty="Lớp chưa có bộ từ nào."
+        hrefOf={(id) => `/student/vocabulary/${id}`}
+      />
+      <div className="mb-3 mt-8 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="font-medium">Bộ từ của em</h2>
+        <Link
+          href={`/student/vocabulary/edit${query}`}
+          className="rounded-full bg-accent-dark px-5 py-2.5 text-sm font-medium text-white"
+        >
+          Tạo bộ từ
+        </Link>
+      </div>
+      <SetLinks
+        sets={ownSets}
+        empty="Em tự tạo bộ từ, hoặc lưu từ khi làm bài đọc, bài nghe thì web tự xếp vào bộ mang tên bài đó."
+        hrefOf={(id) => `/student/vocabulary/mine/${id}${query}`}
+      />
     </PageShell>
+  );
+}
+
+function SetLinks({
+  sets,
+  empty,
+  hrefOf,
+}: {
+  sets: VocabSetSummary[] | null;
+  empty: string;
+  hrefOf: (id: string) => string;
+}) {
+  if (!sets) {
+    return (
+      <p className="text-sm text-red-600">
+        Không tải được từ vựng, em tải lại trang nhé.
+      </p>
+    );
+  }
+  if (sets.length === 0) {
+    return <p className="text-sm text-foreground/70">{empty}</p>;
+  }
+  return (
+    <ul className="grid gap-3 sm:grid-cols-2">
+      {sets.map(({ id, title, word_count }) => (
+        <li key={id}>
+          <Link
+            href={hrefOf(id)}
+            className="flex h-full items-center justify-between gap-3 rounded-2xl bg-background px-5 py-4 font-medium text-accent-dark hover:bg-accent/40"
+          >
+            <span className="min-w-0 break-words">{title}</span>
+            <span className="shrink-0 text-sm font-normal">
+              {word_count} từ
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }

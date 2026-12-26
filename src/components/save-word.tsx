@@ -11,7 +11,14 @@ const labels = {
   error: "Chưa lưu được, bấm lại",
 };
 
-export default function SaveWord({ entry }: { entry: Entry }) {
+export default function SaveWord({
+  entry,
+  assignmentId,
+}: {
+  entry: Entry;
+  // Từ lưu ở đây vào luôn bộ từ mang tên bài này
+  assignmentId: string;
+}) {
   const [state, setState] = useState<keyof typeof labels>("ready");
 
   async function save() {
@@ -21,6 +28,7 @@ export default function SaveWord({ entry }: { entry: Entry }) {
         p_word: entry.word,
         p_ipa: entry.ipa,
         p_meaning: entry.meanings.join("; ").slice(0, 500),
+        p_assignment_id: assignmentId,
       });
       setState(error ? "error" : "saved");
     } catch {

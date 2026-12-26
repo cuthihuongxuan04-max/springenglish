@@ -8,9 +8,45 @@ export type VocabSetSummary = { id: string; title: string; word_count: number };
 
 export const MAX_WORDS = 200;
 
+// Cách viết tắt loại từ dùng chung cho cả web
+const KINDS: Record<string, string> = {
+  n: "n|noun|danh từ",
+  v: "v|verb|động từ",
+  adj: "adj|adjective|tính từ",
+  adv: "adv|adverb|trạng từ",
+  prep: "prep|preposition|giới từ",
+  coll: "coll|collocation",
+  idm: "idm|idiom|thành ngữ",
+  phr: "phr|phrase|cụm từ",
+  conj: "conj|conjunction|liên từ",
+  pron: "pron|pronoun|đại từ",
+  det: "det|determiner|từ hạn định",
+};
+const shortKind = new Map(
+  Object.entries(KINDS).flatMap(([short, names]) =>
+    names.split("|").map((name) => [name, short] as const),
+  ),
+);
+const ANY_KIND = `(?:${[...shortKind.keys()].sort((a, b) => b.length - a.length).join("|")})\\.?`;
+const KIND_GROUP = `\\(\\s*${ANY_KIND}(?:\\s*[,/]\\s*${ANY_KIND})*\\s*\\)`;
+
+// "(danh từ) căn hộ", "(noun) căn hộ" -> "(n) căn hộ"
+export const shortenKinds = (meaning: string) =>
+  meaning.replace(
+    new RegExp(KIND_GROUP, "gi"),
+    (group) =>
+      `(${group
+        .slice(1, -1)
+        .split(/[,/]/)
+        .map((name) =>
+          shortKind.get(name.trim().replace(/\.$/, "").toLowerCase()),
+        )
+        .join(", ")})`,
+  );
+
 // Tách loại từ đứng cuối: "abandon (v)" -> ["abandon", "(v)"]
 const KIND =
-  /\s*(\((?:n|v|adj|adv|prep|conj|phr|phrase|idiom|pron|noun|verb)[^)]*\))\s*$/i;
+  /\s*(\((?:n|v|adj|adv|prep|conj|phr|coll|idm|idiom|pron|det|noun|verb|danh từ|động từ|tính từ|trạng từ|giới từ|liên từ|đại từ|cụm từ|thành ngữ)[^)]*\))\s*$/i;
 const IPA = /\s*\/([^/]+)\/\s*/;
 
 const clean = (text: string) => text.replace(/\s+/g, " ").trim();
@@ -22,7 +58,13 @@ export function parseVocabLine(line: string): VocabWord | null {
     .split("\t")
     .map(clean)
     // Ô đầu của bảng thường là số thứ tự
-    .filter((cell, index) => cell && !(index === 0 && /^\d+[.)]?$/.test(cell)));
+    .filter((cell, index) => cell && !(index === 0 && /^\d+[.)]?$/.test(cell)))
+    // Bảng có cột loại từ: "polite | adj | lịch sự"
+    .map((cell, index) => {
+      const kind =
+        index > 0 && shortKind.get(cell.replace(/\.$/, "").toLowerCase());
+      return kind ? `(${kind})` : cell;
+    });
   const text = cells.join("\t").replace(/^(\d+[.)]|[-•*+])\s*/, "");
   if (!text) return null;
 
@@ -33,8 +75,14 @@ export function parseVocabLine(line: string): VocabWord | null {
     // Phiên âm đứng ngay sau từ hoặc ở cuối dòng. Chỗ khác là dấu gạch của nghĩa: "anh/chị/em"
     const [before, between] = splitWord(text.slice(0, found.index));
     const after = text.slice(found.index + found[0].length);
-    if (before && !clean(between)) {
-      [word, ipa, meaning] = [before, clean(found[1]), after];
+    // Giữa từ và phiên âm có thể có loại từ: "polite (adj) /pəˈlaɪt/ lịch sự"
+    const kindOnly = clean(between).replace(KIND, "") === "";
+    if (before && kindOnly) {
+      [word, ipa, meaning] = [
+        before,
+        clean(found[1]),
+        `${between} ${after.replace(/^\s*[:=–—-]\s*/, "")}`,
+      ];
     } else if (before && !clean(after) && /^\s/.test(found[0])) {
       [word, ipa, meaning] = [before, clean(found[1]), between];
     }
@@ -57,21 +105,26 @@ function splitWord(text: string): [string, string] {
     : [text, ""];
 }
 
+export const readVocab = (text: string) =>
+  completeWords(
+    text
+      .split("\n")
+      .flatMap((line) => parseVocabLine(line.normalize("NFC")) ?? []),
+  );
+
 // Thiếu nghĩa hoặc phiên âm thì lấy từ từ điển của web
-export async function readVocab(text: string) {
+export async function completeWords(items: VocabWord[]) {
   const words: VocabWord[] = [];
   const problems: string[] = [];
   const seen = new Set<string>();
-  const lines = text
-    .split("\n")
-    .flatMap((line) => parseVocabLine(line.normalize("NFC")) ?? []);
   // Tra cùng lúc, tra lần lượt thì danh sách dài phải chờ rất lâu
   const entries = await Promise.all(
-    lines.map(({ word, ipa, meaning }) =>
+    items.map(({ word, ipa, meaning }) =>
       ipa && meaning ? null : lookUp(word).catch(() => null),
     ),
   );
-  for (const [index, item] of lines.entries()) {
+  for (const [index, given] of items.entries()) {
+    const item = { ...given };
     const key = item.word.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
@@ -83,6 +136,7 @@ export async function readVocab(text: string) {
         item.meaning ||= entry.meanings.join("; ").slice(0, 500);
       }
     }
+    item.meaning = shortenKinds(item.meaning);
     if (!item.meaning) problems.push(`"${item.word}" chưa có nghĩa`);
     else if (item.word.length > 100) {
       problems.push(`"${item.word.slice(0, 30)}..." dài quá`);

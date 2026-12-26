@@ -72,7 +72,7 @@ export default function ScriptPractice({
       confirmMessage="Nộp xong em không sửa phần này được nữa. Em muốn nộp?"
     >
       <input type="hidden" name="assignmentId" value={assignmentId} />
-      <ReadingTools storageKey={marksKey}>
+      <ReadingTools storageKey={marksKey} assignmentId={assignmentId}>
         {parts.map((text, part) => {
           if (!text.trim() || !listening[part]) return null;
           const start = startOf(part);

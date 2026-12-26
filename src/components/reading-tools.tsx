@@ -121,9 +121,11 @@ function selectWordAt(x: number, y: number) {
 // Phần đã tô được giữ trên máy của em.
 export default function ReadingTools({
   storageKey,
+  assignmentId,
   children,
 }: {
   storageKey: string;
+  assignmentId: string;
   children: ReactNode;
 }) {
   const root = useRef<HTMLDivElement>(null);
@@ -320,7 +322,11 @@ export default function ReadingTools({
                   {entry.meanings.map((meaning) => (
                     <p key={meaning}>{meaning}</p>
                   ))}
-                  <SaveWord key={entry.word} entry={entry} />
+                  <SaveWord
+                    key={entry.word}
+                    entry={entry}
+                    assignmentId={assignmentId}
+                  />
                 </>
               )}
               {entry !== "loading" && (

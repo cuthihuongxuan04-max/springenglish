@@ -1,11 +1,8 @@
 import { notFound } from "next/navigation";
 import PageShell from "@/components/page-shell";
-import StudyWords from "@/components/study-words";
-import WordDetails from "@/components/word-details";
-import { WordImages } from "@/components/word-images";
+import VocabStudy from "@/components/vocab-study";
 import { requireArea, requireStudentClass } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { hasPictures } from "@/lib/pictures";
 import type { VocabSet } from "@/lib/vocab";
 
 export default async function StudentVocabSetPage({
@@ -34,15 +31,7 @@ export default async function StudentVocabSetPage({
       subtitle={studentClass.name}
       studentClass={studentClass}
     >
-      <WordImages userId={userId} words={set.words} hasPictures={hasPictures()}>
-        <StudyWords words={set.words} backHref={listPath} />
-        <div className="mt-8">
-          <WordDetails
-            label={`Xem cả danh sách (${set.words.length} từ)`}
-            words={set.words}
-          />
-        </div>
-      </WordImages>
+      <VocabStudy userId={userId} words={set.words} backHref={listPath} />
     </PageShell>
   );
 }

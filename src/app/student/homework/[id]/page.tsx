@@ -156,7 +156,10 @@ export default async function StudentAssignmentPage({
       }
     >
       {hasTools ? (
-        <ReadingTools storageKey={`marks:${userId}:${assignment.id}`}>
+        <ReadingTools
+          storageKey={`marks:${userId}:${assignment.id}`}
+          assignmentId={assignment.id}
+        >
           {content}
         </ReadingTools>
       ) : (
