@@ -1,6 +1,6 @@
 "use client";
 
-import { speak } from "@/lib/vocab";
+import { speak } from "@/lib/speak";
 
 export default function SpeakButton({ word }: { word: string }) {
   return (

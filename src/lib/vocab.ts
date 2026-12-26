@@ -235,35 +235,6 @@ export async function completeWords(items: VocabWord[]) {
   return { words, problems };
 }
 
-// Ưu tiên giọng nằm sẵn trong máy. Giọng tải qua mạng của Chrome phải chờ mới phát.
-function pickVoice() {
-  const voices = speechSynthesis
-    .getVoices()
-    .filter(({ lang }) => /^en\b/.test(lang));
-  const british = (voice: SpeechSynthesisVoice) =>
-    voice.lang.replace("_", "-") === "en-GB";
-  return (
-    voices.find((voice) => voice.localService && british(voice)) ??
-    voices.find((voice) => voice.localService) ??
-    voices.find(british) ??
-    voices[0]
-  );
-}
-
-// Giọng đọc có sẵn trong máy của người dùng, không tốn tiền
-export function speak(text: string) {
-  if (!("speechSynthesis" in window)) return;
-  if (speechSynthesis.speaking || speechSynthesis.pending) {
-    speechSynthesis.cancel();
-  }
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = "en-GB";
-  const voice = pickVoice();
-  if (voice) utterance.voice = voice;
-  utterance.rate = 0.9;
-  speechSynthesis.speak(utterance);
-}
-
 const BADGES = [3, 7, 14, 30, 60, 100];
 export const badgesFor = (longest: number) =>
   BADGES.map((days) => ({ days, earned: longest >= days }));
