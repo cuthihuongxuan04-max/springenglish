@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import ActionForm from "@/components/action-form";
+import Field, { inputClass } from "@/components/field";
 import GradeSelect from "@/components/grade-select";
 import ClassNav from "@/components/class-nav";
 import ConfirmButton from "@/components/confirm-button";
@@ -15,7 +16,12 @@ import {
   studentProgress,
 } from "@/lib/progress";
 import { loadUnitBank } from "@/lib/unit-bank";
-import { deleteClass, removeAssistant, setClassGrade } from "../../actions";
+import {
+  deleteClass,
+  removeAssistant,
+  renameClass,
+  setClassGrade,
+} from "../../actions";
 
 type Assistant = {
   assistant_id: string;
@@ -340,7 +346,21 @@ export default async function ClassPage({
       )}
 
       {isTeacher && (
-        <section className="mt-8">
+        <section className="mt-8 flex flex-col gap-6">
+          <ActionForm action={renameClass} buttonLabel="Đổi tên lớp" quiet>
+            <input type="hidden" name="classId" value={id} />
+            <Field label="Tên lớp">
+              <input
+                key={classRow.name}
+                name="className"
+                defaultValue={classRow.name}
+                required
+                maxLength={100}
+                autoComplete="off"
+                className={inputClass}
+              />
+            </Field>
+          </ActionForm>
           <ActionForm action={setClassGrade} buttonLabel="Đổi loại lớp" quiet>
             <input type="hidden" name="classId" value={id} />
             <GradeSelect key={classRow.grade} grade={classRow.grade} />

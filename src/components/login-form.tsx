@@ -93,7 +93,16 @@ export default function LoginForm({ area }: { area: Area }) {
           </button>
         </form>
 
-        <p className="mt-6 text-center text-sm text-foreground/70">
+        <p className="mt-6 text-center text-sm">
+          <Link
+            href={`/${area}/forgot-password`}
+            className="font-medium text-accent-dark"
+          >
+            Quên mật khẩu?
+          </Link>
+        </p>
+
+        <p className="mt-3 text-center text-sm text-foreground/70">
           Chưa có tài khoản?{" "}
           <Link href={`/${area}/signup`} className="font-medium text-accent-dark">
             Đăng ký

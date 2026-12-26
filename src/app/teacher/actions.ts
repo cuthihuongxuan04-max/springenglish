@@ -32,6 +32,25 @@ export async function createClass(formData: FormData): Promise<FormState> {
   return { success: `Đã tạo lớp "${name}".` };
 }
 
+export async function renameClass(formData: FormData): Promise<FormState> {
+  const { supabase } = await requireArea("teacher");
+  const name = String(formData.get("className") ?? "").trim();
+  if (!name || name.length > 100) {
+    return { error: "Tên lớp cần có từ 1 đến 100 ký tự." };
+  }
+
+  const { error } = await supabase.rpc("rename_class", {
+    p_class_id: String(formData.get("classId") ?? ""),
+    p_name: name,
+  });
+  if (error) {
+    return { error: "Không đổi được tên lớp, vui lòng thử lại." };
+  }
+
+  revalidatePath("/teacher", "layout");
+  return { success: "Đã đổi tên lớp." };
+}
+
 export async function setClassGrade(formData: FormData): Promise<FormState> {
   const { supabase } = await requireArea("teacher");
   const classId = String(formData.get("classId") ?? "");

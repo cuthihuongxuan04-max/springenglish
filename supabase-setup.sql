@@ -319,7 +319,20 @@ begin
 end;
 $$;
 
--- ===== Xóa lớp, chỉ dành cho giáo viên của lớp =====
+-- ===== Đổi tên và xóa lớp, chỉ dành cho giáo viên của lớp =====
+create or replace function public.rename_class(p_class_id uuid, p_name text)
+returns void
+language plpgsql
+security definer set search_path = ''
+as $$
+begin
+  if not public.is_class_teacher(p_class_id) then
+    raise exception 'NOT_CLASS_TEACHER';
+  end if;
+  update public.classes set name = trim(p_name) where id = p_class_id;
+end;
+$$;
+
 create or replace function public.delete_class(p_class_id uuid)
 returns void
 language plpgsql
@@ -407,6 +420,7 @@ revoke execute on function
   public.join_as_assistant(text),
   public.remove_assistant(uuid, uuid),
   public.remove_student(uuid, uuid),
+  public.rename_class(uuid, text),
   public.delete_class(uuid),
   public.deleted_classes(),
   public.restore_class(uuid),
@@ -424,6 +438,7 @@ grant execute on function
   public.join_as_assistant(text),
   public.remove_assistant(uuid, uuid),
   public.remove_student(uuid, uuid),
+  public.rename_class(uuid, text),
   public.delete_class(uuid),
   public.deleted_classes(),
   public.restore_class(uuid),
@@ -471,6 +486,43 @@ drop policy if exists "Teachers and self can view membership" on public.class_me
 create policy "Teachers and self can view membership"
   on public.class_members for select to authenticated
   using (student_id = auth.uid() or public.is_class_staff(class_id));
+
+-- ===== Quên mật khẩu =====
+-- Ghi lại lần xin gần nhất để không ai làm đầy hộp thư của người khác
+create table if not exists private.password_resets (
+  user_id uuid primary key references public.profiles(id) on delete cascade,
+  last_at timestamptz not null default now(),
+  day date not null default current_date,
+  times integer not null default 1
+);
+alter table private.password_resets enable row level security;
+
+-- ok: được gửi thư; unknown: email chưa có tài khoản; wait: vừa gửi, hoặc đã gửi quá nhiều trong ngày
+create or replace function public.claim_password_reset(p_email text)
+returns text
+language plpgsql
+security definer set search_path = ''
+as $$
+declare
+  target uuid;
+begin
+  select id into target from public.profiles where lower(email) = lower(trim(p_email)) limit 1;
+  if target is null then
+    return 'unknown';
+  end if;
+  insert into private.password_resets as r (user_id) values (target)
+  on conflict (user_id) do update
+    set last_at = now(), day = current_date,
+        times = case when r.day = current_date then r.times + 1 else 1 end
+    where r.last_at < now() - interval '2 minutes'
+      and (r.day < current_date or r.times < 10);
+  return case when found then 'ok' else 'wait' end;
+end;
+$$;
+
+-- Chỉ máy chủ của web gọi được (bằng khóa bí mật)
+revoke execute on function public.claim_password_reset(text) from public, anon, authenticated;
+grant execute on function public.claim_password_reset(text) to service_role;
 
 -- ===== Bài tập về nhà =====
 create table if not exists public.assignments (
