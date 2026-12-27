@@ -35,7 +35,7 @@ export default async function StudentHomeworkPage({
   const { data: assignments, error } = await supabase
     .from("assignments")
     .select(
-      "id, title, skill, stage, due_at, submissions(submitted_at, score, graded_at, homework_state)",
+      "id, title, skill, stage, due_at, submissions(submitted_at, score, graded_at, returned_at, homework_state)",
     )
     .eq("class_id", studentClass.id)
     .order("due_at", { ascending: false })

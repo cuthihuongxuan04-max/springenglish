@@ -43,6 +43,7 @@ export type ClassData = {
       submitted_at: string;
       score: number | null;
       graded_at: string | null;
+      returned_at: string | null;
       homework_state: HomeworkState;
       // Bài gồm cả nghe và đọc thì có điểm riêng từng kỹ năng
       skill_scores: Partial<Record<TestSkill, number>> | null;
@@ -60,7 +61,7 @@ export type ClassData = {
 // Quyền xem do database quyết định: giáo viên thấy cả lớp, học sinh chỉ thấy của mình
 export async function loadClassData(
   supabase: SupabaseClient,
-  classId: string
+  classId: string,
 ): Promise<ClassData | null> {
   const [members, sessions, assignments, tests, comments] = await Promise.all([
     supabase
@@ -76,7 +77,7 @@ export async function loadClassData(
     supabase
       .from("assignments")
       .select(
-        "id, title, skill, stage, due_at, submissions(student_id, submitted_at, score, graded_at, homework_state, skill_scores), homework_warnings(student_id, number, sent_at)"
+        "id, title, skill, stage, due_at, submissions(student_id, submitted_at, score, graded_at, returned_at, homework_state, skill_scores), homework_warnings(student_id, number, sent_at)",
       )
       .eq("class_id", classId)
       .order("due_at")
@@ -84,7 +85,7 @@ export async function loadClassData(
     supabase
       .from("mini_tests")
       .select(
-        "id, title, held_on, mini_test_scores(student_id, listening, speaking, reading, writing, vocabulary)"
+        "id, title, held_on, mini_test_scores(student_id, listening, speaking, reading, writing, vocabulary)",
       )
       .eq("class_id", classId)
       .order("held_on")
@@ -214,21 +215,22 @@ function statsOf(homework: Homework[], tests: Test[]): Stats {
   const skillAverages: Stats["skillAverages"] = {};
   for (const skill of testSkills) {
     const value = average(
-      skillPoints(homework, tests, skill).map((point) => point.score)
+      skillPoints(homework, tests, skill).map((point) => point.score),
     );
     if (value !== null) skillAverages[skill] = value;
   }
   return {
     homeworkTotal: counted.length,
-    homeworkSubmitted: counted.filter((item) => item.state !== "missing").length,
+    homeworkSubmitted: counted.filter((item) => item.state !== "missing")
+      .length,
     homeworkLate: counted.filter((item) => item.state === "late").length,
     missingTitles: counted
       .filter((item) => item.state === "missing")
       .map((item) =>
-        item.submission ? `${item.title} (chưa làm xong)` : item.title
+        item.submission ? `${item.title} (chưa làm xong)` : item.title,
       ),
     homeworkAverage: average(
-      homework.flatMap((item) => (item.score === null ? [] : [item.score]))
+      homework.flatMap((item) => (item.score === null ? [] : [item.score])),
     ),
     testAverage: average(tests.map((test) => test.average)),
     skillAverages,
@@ -302,7 +304,7 @@ function skillRemark(
   name: string,
   skill: TestSkill,
   current: number,
-  previous: number | undefined
+  previous: number | undefined,
 ) {
   const label = skillLabels[skill].toLowerCase();
   const subject = skill === "vocabulary" ? `phần ${label}` : `kỹ năng ${label}`;
@@ -327,7 +329,12 @@ function skillRemark(
   if (difference <= -STEADY_WITHIN) {
     return (
       `${name} giảm sút${difference <= -1 ? " nhiều" : " nhẹ"} ở ${subject}` +
-      [", cần cố gắng nhiều hơn", ", cần ôn lại", " nhưng vẫn ở mức khá", " nhưng vẫn ở mức tốt"][level]
+      [
+        ", cần cố gắng nhiều hơn",
+        ", cần ôn lại",
+        " nhưng vẫn ở mức khá",
+        " nhưng vẫn ở mức tốt",
+      ][level]
     );
   }
   return [
@@ -340,14 +347,18 @@ function skillRemark(
 
 function attendanceLine(
   name: string,
-  { present, absent, excused }: Pick<Report, "present" | "absent" | "excused">
+  { present, absent, excused }: Pick<Report, "present" | "absent" | "excused">,
 ) {
   const total = present + absent;
   if (absent === 0) {
     return `${name} đi học rất đều (có mặt ${present}/${total} buổi). Gợi ý: tiếp tục giữ thói quen đi học đều.`;
   }
   const allowed =
-    excused === 0 ? "" : excused === absent ? " có phép" : `, trong đó ${excused} buổi có phép`;
+    excused === 0
+      ? ""
+      : excused === absent
+        ? " có phép"
+        : `, trong đó ${excused} buổi có phép`;
   const numbers = `(có mặt ${present}/${total} buổi, vắng ${absent} buổi${allowed})`;
   return absent >= 3
     ? `${name} nghỉ học nhiều ${numbers}. Gợi ý: cần đi học đều hơn, và học bù nội dung các buổi đã vắng.`
@@ -420,7 +431,7 @@ function homeworkLine(name: string, stats: Stats, previous?: Stats) {
 export function writeComment(
   name: string,
   report: Omit<Report, "autoComment" | "editedComment">,
-  previous?: Stats
+  previous?: Stats,
 ) {
   const lines = [
     `Điểm danh: ${attendanceLine(name, report)}`,
@@ -442,7 +453,7 @@ export function studentProgress(
   data: ClassData,
   studentId: string,
   fullName: string | null | undefined,
-  now = new Date()
+  now = new Date(),
 ): StudentProgress {
   const own = <T extends { student_id: string }>(rows: T[]) =>
     rows.find((row) => row.student_id === studentId);
@@ -498,14 +509,22 @@ export function studentProgress(
     const row = own(item.mini_test_scores);
     if (!row) return [];
     const scores = Object.fromEntries(
-      testSkills.map((skill) => [skill, row[skill]])
+      testSkills.map((skill) => [skill, row[skill]]),
     ) as Test["scores"];
     const value = average(
-      Object.values(scores).filter((score) => score !== null)
+      Object.values(scores).filter((score) => score !== null),
     );
     return value === null
       ? []
-      : [{ id: item.id, title: item.title, day: item.held_on, scores, average: value }];
+      : [
+          {
+            id: item.id,
+            title: item.title,
+            day: item.held_on,
+            scores,
+            average: value,
+          },
+        ];
   });
 
   const reports: Report[] = [];
@@ -536,11 +555,11 @@ export function studentProgress(
       autoComment: writeComment(
         shortName(fullName),
         base,
-        reports[reports.length - 1]
+        reports[reports.length - 1],
       ),
       editedComment:
         data.comments.find(
-          (item) => item.student_id === studentId && item.period === period
+          (item) => item.student_id === studentId && item.period === period,
         )?.comment ?? null,
     });
   }
@@ -557,7 +576,7 @@ export function studentProgress(
       .sort((a, b) => a.score! - b.score!),
     tests,
     points: Object.fromEntries(
-      testSkills.map((skill) => [skill, skillPoints(homework, tests, skill)])
+      testSkills.map((skill) => [skill, skillPoints(homework, tests, skill)]),
     ) as StudentProgress["points"],
     overall: statsOf(homework, tests),
     reports,
@@ -566,7 +585,7 @@ export function studentProgress(
 
 // Phần trăm bài đã nộp, null khi chưa có bài nào để tính
 export function completionPercent(
-  stats: Pick<Stats, "homeworkTotal" | "homeworkSubmitted">
+  stats: Pick<Stats, "homeworkTotal" | "homeworkSubmitted">,
 ) {
   return stats.homeworkTotal === 0
     ? null
@@ -582,11 +601,11 @@ export function classStats(students: StudentProgress[]) {
     homeworkSubmitted: sum((stats) => stats.homeworkSubmitted),
     homeworkAverage: average(
       students.flatMap((student) =>
-        student.homework.flatMap((item) => item.score ?? [])
-      )
+        student.homework.flatMap((item) => item.score ?? []),
+      ),
     ),
     testAverage: average(
-      students.flatMap((student) => student.tests.map((test) => test.average))
+      students.flatMap((student) => student.tests.map((test) => test.average)),
     ),
   };
 }

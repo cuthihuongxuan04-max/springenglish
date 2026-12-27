@@ -31,6 +31,7 @@ type AssignmentRow = {
   submissions: {
     student_id: string;
     graded_at: string | null;
+    returned_at: string | null;
     homework_state: HomeworkState;
   }[];
 };
@@ -48,7 +49,7 @@ export default async function TeacherHomeworkPage({
   const { data: assignments, error } = await supabase
     .from("assignments")
     .select(
-      "id, title, skill, stage, due_at, classes(class_members(student_id)), submissions(student_id, graded_at, homework_state)",
+      "id, title, skill, stage, due_at, classes(class_members(student_id)), submissions(student_id, graded_at, returned_at, homework_state)",
     )
     .eq("class_id", classRow.id)
     .order("due_at", { ascending: false })
@@ -183,6 +184,7 @@ export default async function TeacherHomeworkPage({
           const ungraded = item.submissions.filter(
             (s) =>
               !s.graded_at &&
+              !s.returned_at &&
               members.some((member) => member.student_id === s.student_id),
           ).length;
           const unfinished = item.submissions.filter(isUnfinished).length;

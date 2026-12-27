@@ -74,6 +74,8 @@ export default function ActionForm({
     if (!Array.isArray(draft) || draft.length !== fields.length) return;
     fields.forEach((field, index) => {
       field.value = String(draft[index]);
+      // Để chỗ đếm số từ biết chữ đã đổi
+      field.dispatchEvent(new Event("input"));
     });
   }, [draftKey]);
 

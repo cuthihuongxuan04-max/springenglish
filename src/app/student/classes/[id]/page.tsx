@@ -9,7 +9,9 @@ import {
   todoItems,
   type HomeworkRow,
   type SpeakingRow,
+  vocabLeft,
 } from "@/lib/todo";
+import type { ClassVocabSet, VocabProgress } from "@/lib/vocab";
 
 function workLeft(rows: unknown[] | null, left: number) {
   if (!rows) return "Bấm để xem bài";
@@ -26,7 +28,12 @@ export default async function StudentClassPage({
     (await params).id,
     "lessons",
   );
-  const [{ data: lessons }, { data: assignments }] = await Promise.all([
+  const [
+    { data: lessons },
+    { data: assignments },
+    { data: sets },
+    { data: progress },
+  ] = await Promise.all([
     supabase
       .from("lessons")
       .select(
@@ -37,11 +44,19 @@ export default async function StudentClassPage({
     supabase
       .from("assignments")
       .select(
-        "id, title, skill, due_at, submissions(submitted_at, score, graded_at, homework_state)",
+        "id, title, skill, due_at, submissions(submitted_at, score, graded_at, returned_at, homework_state)",
       )
       .eq("class_id", studentClass.id)
       .overrideTypes<HomeworkRow[], { merge: false }>(),
+    supabase
+      .from("vocab_sets")
+      .select("id, title, word_count, due_at")
+      .eq("class_id", studentClass.id)
+      .not("due_at", "is", null)
+      .overrideTypes<ClassVocabSet[], { merge: false }>(),
+    supabase.rpc("vocab_progress", { p_class_id: studentClass.id }),
   ]);
+  const words = vocabLeft(sets ?? [], (progress ?? []) as VocabProgress[]);
 
   const items = [
     {
@@ -61,7 +76,8 @@ export default async function StudentClassPage({
     {
       label: "Từ vựng",
       href: "/student/vocabulary",
-      note: "Thẻ từ và sổ từ",
+      note:
+        words.length > 0 ? `Còn ${words.length} bộ có hạn` : "Thẻ từ và sổ từ",
     },
     {
       label: "Tài liệu",
@@ -97,8 +113,8 @@ export default async function StudentClassPage({
       }
     >
       {lessons && assignments ? (
-        lessons.length + assignments.length > 0 && (
-          <TodoList {...todoItems(assignments, lessons)} />
+        lessons.length + assignments.length + words.length > 0 && (
+          <TodoList {...todoItems(assignments, lessons, words)} />
         )
       ) : (
         <p className="mb-6 text-sm text-red-600">

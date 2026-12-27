@@ -30,7 +30,9 @@ import {
   parseGuideItems,
   pickGaps,
 } from "@/lib/guide";
+import type { EssayMark } from "@/lib/essay";
 import { emailNotes, notifyStudents } from "@/lib/notify";
+import { isVideoSheet } from "@/lib/video-gaps";
 import { sheetExercises, type Sheet, type Worksheet } from "@/lib/worksheet";
 
 // Bài dài hơn mức này thì tốn tiền AI và thường là nộp nhầm file
@@ -43,7 +45,10 @@ const MAX_SCRIPTS = 55_000;
 function readWorksheet(formData: FormData): SheetAndKey | null {
   try {
     const data = JSON.parse(String(formData.get("worksheet") ?? ""));
-    return data?.sheet && Array.isArray(data.key) && data.key.length > 0
+    return data?.sheet &&
+      Array.isArray(data.key) &&
+      data.key.length > 0 &&
+      (!data.sheet.video || isVideoSheet(data.sheet))
       ? { sheet: data.sheet, key: data.key }
       : null;
   } catch {
@@ -189,7 +194,10 @@ export async function createAssignment(formData: FormData): Promise<FormState> {
   const onWeb = formData.get("mode") === "web";
   const chosen = onWeb ? readWorksheet(formData) : null;
   if (onWeb && !chosen) {
-    return { error: "Vui lòng chọn file đề Word, hoặc chuyển sang Nộp file." };
+    return {
+      error:
+        "Bài chưa có câu nào. Bạn xem lại file đề, hoặc link YouTube và các từ đã đục.",
+    };
   }
   if (readScripts(formData).join("").length > MAX_SCRIPTS) {
     return { error: "Transcript dài quá, vui lòng bỏ bớt phần không cần." };
@@ -214,12 +222,14 @@ export async function createAssignment(formData: FormData): Promise<FormState> {
   if (error) {
     return { error: "Không giao được bài, vui lòng thử lại." };
   }
-  const guideNote = worksheet
-    ? await prepareGuide(supabase, String(id), skill, worksheet, formData)
+  // Bài xem video điền từ không có audio, lời giải
+  const fromFile = worksheet && !worksheet.sheet.video ? worksheet : null;
+  const guideNote = fromFile
+    ? await prepareGuide(supabase, String(id), skill, fromFile, formData)
     : "";
 
   revalidatePath("/teacher/homework");
-  const success = `Đã giao bài "${title}".${worksheet ? listeningGaps(skill, worksheet, formData) : ""}${guideNote}`;
+  const success = `Đã giao bài "${title}".${fromFile ? listeningGaps(skill, fromFile, formData) : ""}${guideNote}`;
   // Bài In-class làm ngay trên lớp nên không cần gửi email
   if (stage === "in") return { success };
   const email = await notifyStudents(supabase, classId, {
@@ -253,6 +263,31 @@ export async function gradeSubmission(formData: FormData): Promise<FormState> {
   return { success: "Đã lưu điểm." };
 }
 
+// Trả bài viết đã chữa để em sửa và nộp bản mới
+export async function returnEssay(
+  submissionId: string,
+  content: string,
+  marks: EssayMark[],
+): Promise<FormState> {
+  const { supabase } = await requireArea("teacher");
+  const { error } = await supabase.rpc("mark_essay", {
+    p_submission_id: submissionId,
+    p_content: content,
+    p_marks: marks,
+    p_note: null,
+    p_return: true,
+  });
+  if (error) {
+    return {
+      error: error.message.includes("CONTENT_CHANGED")
+        ? "Em vừa nộp bản mới, bạn tải lại trang nhé."
+        : "Chưa trả được bài, vui lòng thử lại.",
+    };
+  }
+  revalidatePath("/teacher/homework", "layout");
+  return {};
+}
+
 export async function saveAnswerKey(formData: FormData): Promise<FormState> {
   const { supabase } = await requireArea("teacher");
   const key = parseAnswerKey(String(formData.get("key") ?? ""));
@@ -279,7 +314,9 @@ export async function saveAnswerKey(formData: FormData): Promise<FormState> {
 export async function saveWorksheet(formData: FormData): Promise<FormState> {
   const { supabase } = await requireArea("teacher");
   const worksheet = readWorksheet(formData);
-  if (!worksheet) return { error: "Vui lòng chọn file đề Word." };
+  if (!worksheet) {
+    return { error: "Bài chưa có câu nào, bạn xem lại đề nhé." };
+  }
 
   const { error } = await supabase.rpc("save_worksheet", {
     p_assignment_id: String(formData.get("assignmentId") ?? ""),

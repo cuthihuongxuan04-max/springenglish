@@ -14,6 +14,16 @@ export type VocabSet = { id: string; title: string; words: VocabWord[] };
 
 // Dòng trong danh sách bộ từ, chưa tải các từ
 export type VocabSetSummary = { id: string; title: string; word_count: number };
+// due_at trống là bộ từ không có hạn
+export type ClassVocabSet = VocabSetSummary & { due_at: string | null };
+// Một em đã học bộ từ đến đâu. studied: số từ đã ôn, known: số từ đang nhớ.
+export type VocabProgress = {
+  set_id: string;
+  student_id: string;
+  total: number;
+  studied: number;
+  known: number;
+};
 
 export const MAX_WORDS = 200;
 export const MAX_EXAMPLE = 300;

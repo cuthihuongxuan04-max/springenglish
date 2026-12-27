@@ -1,14 +1,17 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import ActionForm from "@/components/action-form";
+import BackupData from "@/components/backup-data";
 import ConfirmButton from "@/components/confirm-button";
 import Field, { inputClass } from "@/components/field";
 import GradeSelect from "@/components/grade-select";
+import InstallApp from "@/components/install-app";
 import PageShell from "@/components/page-shell";
 import SingleFieldForm from "@/components/single-field-form";
 import StorageUsage, { loadStorageUsed } from "@/components/storage-usage";
 import WorkCard from "@/components/work-card";
 import { requireArea } from "@/lib/auth";
+import { timeAgo } from "@/lib/dates";
 import { formatDateTime } from "@/lib/homework";
 import { countWaiting, loadWaiting } from "@/lib/waiting";
 import {
@@ -24,6 +27,27 @@ type DeletedClass = {
   deleted_at: string;
   students: number;
 };
+
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+// Nhắc sao lưu mỗi tuần. Không đọc được ngày thì không hiện.
+async function loadBackup(
+  supabase: Awaited<ReturnType<typeof requireArea>>["supabase"],
+  userId: string,
+) {
+  const { data } = await supabase
+    .from("profiles")
+    .select("backed_up_at")
+    .eq("id", userId)
+    .maybeSingle()
+    .overrideTypes<{ backed_up_at: string | null }, { merge: false }>();
+  if (!data) return null;
+  const last = data.backed_up_at;
+  return {
+    last: last && timeAgo(last),
+    isDue: !last || Date.now() - new Date(last).getTime() >= WEEK_MS,
+  };
+}
 
 async function WaitingLink({
   waiting,
@@ -48,20 +72,27 @@ async function WaitingLink({
 }
 
 export default async function TeacherPage() {
-  const { supabase, role, displayName } = await requireArea("teacher");
+  const { supabase, userId, role, displayName } = await requireArea("teacher");
 
-  const [{ data: classes, error }, { data: deletedData, error: deletedError }] =
-    await Promise.all([
-      supabase
-        .from("classes")
-        .select("id, name, code, class_members(count)")
-        .order("created_at", { ascending: false }),
-      supabase.rpc("deleted_classes"),
-    ]);
+  const [
+    { data: classes, error },
+    { data: deletedData, error: deletedError },
+    backup,
+  ] = await Promise.all([
+    supabase
+      .from("classes")
+      .select("id, name, code, class_members(count)")
+      .order("created_at", { ascending: false }),
+    supabase.rpc("deleted_classes"),
+    role === "teacher" ? loadBackup(supabase, userId) : null,
+  ]);
   // Không chờ ở đây: danh sách lớp hiện ngay, số bài chờ chấm hiện sau
   const waiting = loadWaiting(supabase);
   const used = role === "teacher" ? loadStorageUsed(supabase) : null;
   const deleted = deletedData as DeletedClass[] | null;
+  const backupBox = backup && classes && classes.length > 0 && (
+    <BackupData {...backup} />
+  );
 
   return (
     <PageShell role={role} title="Lớp của tôi" subtitle={displayName}>
@@ -70,6 +101,7 @@ export default async function TeacherPage() {
           <StorageUsage used={used} place="top" />
         </Suspense>
       )}
+      {backup?.isDue && backupBox}
       <div className="flex flex-col gap-3">
         {error && (
           <p className="text-sm text-red-600">
@@ -171,11 +203,13 @@ export default async function TeacherPage() {
           </ul>
         </details>
       )}
+      {!backup?.isDue && backupBox}
       {used && (
         <Suspense>
           <StorageUsage used={used} place="bottom" />
         </Suspense>
       )}
+      <InstallApp />
     </PageShell>
   );
 }

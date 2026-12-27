@@ -5,7 +5,11 @@ import { statusColor, type TodoItem } from "@/lib/todo";
 // Trên điện thoại các nút của lớp nằm ngay dưới khung này nên chỉ hiện vài bài
 const SHOWN = { overdue: 2, upcoming: 3 };
 
-const paths = { homework: "/student/homework", speaking: "/student/speaking" };
+const paths = {
+  homework: "/student/homework",
+  speaking: "/student/speaking",
+  vocab: "/student/vocabulary",
+};
 
 function TodoLinks({ items }: { items: TodoItem[] }) {
   return (

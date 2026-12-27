@@ -11,6 +11,7 @@ const playpen = Playpen_Sans({
 export const metadata: Metadata = {
   title: "Spring English",
   description: "Luyện shadowing tiếng Anh cùng Spring English",
+  appleWebApp: { title: "Spring English" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

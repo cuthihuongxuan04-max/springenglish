@@ -16,6 +16,8 @@ type Player = {
   getCurrentTime(): number;
   getPlayerState(): number;
   getPlaybackRate(): number;
+  setPlaybackRate(rate: number): void;
+  unloadModule(name: string): void;
   destroy(): void;
 };
 type YouTubeApi = {
@@ -61,6 +63,10 @@ export type PlayerHandle = {
   playRange(start: number, end: number, onEnd?: () => void): void;
   stop(): void;
   getTime(): number;
+  setRate(rate: number): void;
+  // Chỉ trình phát YouTube có, dùng khi đã ẩn nút của YouTube
+  toggle?(): void;
+  back?(seconds: number): void;
 };
 
 type Range = {
@@ -77,11 +83,14 @@ export default function YouTubePlayer({
   videoId,
   onTime,
   onReady,
+  bare = false,
   ref,
 }: {
   videoId: string;
   onTime?: (seconds: number) => void;
   onReady?: () => void;
+  // Ẩn nút và phụ đề của YouTube, dùng khi phụ đề làm lộ đáp án
+  bare?: boolean;
   ref: Ref<PlayerHandle>;
 }) {
   const container = useRef<HTMLDivElement>(null);
@@ -105,8 +114,22 @@ export default function YouTubePlayer({
         player.current?.pauseVideo();
       },
       getTime: () => player.current?.getCurrentTime() ?? 0,
+      setRate: (rate) => player.current?.setPlaybackRate(rate),
+      toggle() {
+        range.current = null;
+        if (player.current?.getPlayerState() === PLAYING) {
+          player.current.pauseVideo();
+        } else player.current?.playVideo();
+      },
+      back(seconds) {
+        const current = player.current;
+        if (!current) return;
+        range.current = null;
+        current.seekTo(Math.max(0, current.getCurrentTime() - seconds), true);
+        current.playVideo();
+      },
     }),
-    []
+    [],
   );
 
   useEffect(() => {
@@ -124,8 +147,16 @@ export default function YouTubePlayer({
           videoId,
           width: "100%",
           height: "100%",
-          playerVars: { playsinline: 1, rel: 0, origin: location.origin },
+          playerVars: {
+            playsinline: 1,
+            rel: 0,
+            origin: location.origin,
+            ...(bare && { controls: 0, disablekb: 1, fs: 0 }),
+          },
           events: {
+            // Phụ đề tự bật theo cài đặt của từng máy, và chỉ tắt được khi đã tải xong
+            onApiChange: () => bare && created?.unloadModule("captions"),
+            onStateChange: () => bare && created?.unloadModule("captions"),
             onReady: () => {
               player.current = created!;
               reportReady();
@@ -136,7 +167,8 @@ export default function YouTubePlayer({
         });
       })
       .catch(() => {
-        if (!closed) setError("Không mở được YouTube. Kiểm tra mạng rồi tải lại trang.");
+        if (!closed)
+          setError("Không mở được YouTube. Kiểm tra mạng rồi tải lại trang.");
       });
 
     let reported = 0;
@@ -167,7 +199,8 @@ export default function YouTubePlayer({
       const active = range.current;
       if (!active || !playing) return;
       active.playedMs += elapsed;
-      if (time >= active.start - 0.7 && time < active.end) active.entered = true;
+      if (time >= active.start - 0.7 && time < active.end)
+        active.entered = true;
       const overdue =
         active.playedMs > ((active.end - active.start) / rate + 3) * 1000;
       if ((active.entered && time >= active.end) || overdue) {
@@ -185,7 +218,7 @@ export default function YouTubePlayer({
       created?.destroy();
       box.replaceChildren();
     };
-  }, [videoId]);
+  }, [videoId, bare]);
 
   return (
     <div>

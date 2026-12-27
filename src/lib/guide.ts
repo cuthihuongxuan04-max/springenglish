@@ -85,7 +85,7 @@ export function percentRight(results: (boolean | null)[] | null) {
 
 // ===== Script bài nghe =====
 const GAP = /\[([^[\]\n]+)\]/g;
-const WORD = /[\p{L}\p{N}](?:[\p{L}\p{N}'’-]*[\p{L}\p{N}])?/gu;
+export const WORD = /[\p{L}\p{N}](?:[\p{L}\p{N}'’-]*[\p{L}\p{N}])?/gu;
 
 // Script mới lấy từ file Word: bỏ định dạng, ngoặc vuông có sẵn không phải là chỗ trống
 export function cleanScript(text: string) {
@@ -181,7 +181,7 @@ export function gapRange(script: string): { min: number; max: number } {
   return { min: Math.min(min, most), max: Math.min(max, most) };
 }
 
-const commonWords = new Set(
+export const commonWords = new Set(
   "about after again also always another anything around away back because been before being both came come could does doing done down each even every everyone everything first from gets getting give goes going gonna good great have having here into just keep know last later like little look made make many maybe more most much must need never next okay only other over people please really right said same says should some something still such sure take than thank that their them then there these they thing things think this those through time today told took very want wanted well went were what when where which while will with without would yeah year years your yours yourself".split(
     " ",
   ),

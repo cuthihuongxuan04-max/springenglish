@@ -43,7 +43,10 @@ import {
   type Exercise,
   type Sheet,
 } from "@/lib/worksheet";
-import { submitHomework } from "../actions";
+import { VideoGapForm, VideoGapReview } from "@/components/video-gaps";
+import { reviseEssay, submitHomework } from "../actions";
+import EssayInput from "@/components/essay-input";
+import EssayReview, { EssayVersions } from "@/components/essay-review";
 
 type AssignmentDetail = {
   id: string;
@@ -73,7 +76,7 @@ export default async function StudentAssignmentPage({
   const { data: assignment } = await supabase
     .from("assignments")
     .select(
-      "id, class_id, title, instructions, skill, stage, due_at, files, classes(name, grade), questions, sheet, submissions(id, student_id, content, files, submitted_at, score, feedback, graded_at, answers, results, homework_state)",
+      "id, class_id, title, instructions, skill, stage, due_at, files, classes(name, grade), questions, sheet, submissions(id, student_id, content, files, submitted_at, score, feedback, graded_at, answers, results, homework_state, essay_marks, returned_at, revised_at, essay_versions(number, content, marks, score, feedback))",
     )
     .eq("id", id)
     .maybeSingle()
@@ -143,9 +146,10 @@ export default async function StudentAssignmentPage({
   );
   // Tra từ và tô màu cho bài đọc, bài nghe
   const hasTools =
-    ["reading", "listening", "mixed"].includes(assignment.skill) ||
-    (sheet !== null &&
-      splitPassages(sheet).some(({ passage }) => passage.length > 0));
+    !sheet?.video &&
+    (["reading", "listening", "mixed"].includes(assignment.skill) ||
+      (sheet !== null &&
+        splitPassages(sheet).some(({ passage }) => passage.length > 0)));
   const withTools = (content: ReactNode) => (
     // Chừa chỗ cho thanh audio dính trên đầu trang
     <div
@@ -179,7 +183,14 @@ export default async function StudentAssignmentPage({
   // Đang phải điền lại script thì chưa tô màu, tra từ ở bài đã nộp
   const review = submission?.answers && (
     <div className="mb-4">
-      {sheet ? (
+      {sheet?.video ? (
+        <VideoGapReview
+          sheet={sheet}
+          answers={submission.answers}
+          results={submission.results}
+          answerKey={savedKey?.answers}
+        />
+      ) : sheet ? (
         <WorksheetReview
           split
           // Đang điền lại script thì audio đã nằm ở phần script
@@ -288,7 +299,29 @@ export default async function StudentAssignmentPage({
         </div>
       )}
 
-      {submission?.graded_at ? (
+      {submission?.returned_at ? (
+        <>
+          <EssayReview
+            content={submission.content}
+            marks={submission.essay_marks}
+          />
+          <h3 className="mb-1 mt-6 font-medium">Bản sửa của em</h3>
+          <p className="mb-3 text-sm text-foreground/70">
+            Em sửa thẳng vào bài dưới đây rồi nộp lại.
+          </p>
+          <ActionForm
+            key={submission.returned_at}
+            action={reviseEssay}
+            buttonLabel="Nộp bản sửa"
+            draftKey={`revise:${userId}:${assignment.id}:${submission.returned_at}`}
+          >
+            <input type="hidden" name="assignmentId" value={assignment.id} />
+            <Field label="Bài viết">
+              <EssayInput defaultValue={submission.content} />
+            </Field>
+          </ActionForm>
+        </>
+      ) : submission?.graded_at || submission?.revised_at ? (
         <>
           {lockedScript ? (
             <>
@@ -371,11 +404,17 @@ export default async function StudentAssignmentPage({
                 )}
             </>
           )}
-          {submission.content && (
-            <p className="whitespace-pre-wrap break-words">
-              {submission.content}
-            </p>
-          )}
+          {submission.content &&
+            (submission.essay_marks.length > 0 ? (
+              <EssayReview
+                content={submission.content}
+                marks={submission.essay_marks}
+              />
+            ) : (
+              <p className="whitespace-pre-wrap break-words">
+                {submission.content}
+              </p>
+            ))}
         </>
       ) : (
         <ActionForm
@@ -409,7 +448,14 @@ export default async function StudentAssignmentPage({
         >
           <input type="hidden" name="assignmentId" value={assignment.id} />
           <input type="hidden" name="classId" value={assignment.class_id} />
-          {sheet ? (
+          {sheet?.video ? (
+            <VideoGapForm
+              sheet={sheet}
+              questions={assignment.questions}
+              answers={submission?.answers}
+              draftKey={`worksheet:${userId}:${assignment.id}`}
+            />
+          ) : sheet ? (
             withTools(
               <WorksheetForm
                 exercises={exercises.filter(isOnWeb)}
@@ -433,17 +479,27 @@ export default async function StudentAssignmentPage({
                     : "Viết bài làm (nếu không nộp file)"
                 }
               >
-                <textarea
-                  name="content"
-                  rows={hasSheet ? 2 : 5}
-                  maxLength={10000}
-                  defaultValue={submission?.content}
-                  className={inputClass}
-                />
+                {assignment.skill === "writing" && !hasSheet ? (
+                  <EssayInput defaultValue={submission?.content} />
+                ) : (
+                  <textarea
+                    name="content"
+                    rows={hasSheet ? 2 : 5}
+                    maxLength={10000}
+                    defaultValue={submission?.content}
+                    className={inputClass}
+                  />
+                )}
               </Field>
             </>
           )}
         </ActionForm>
+      )}
+
+      {submission && submission.essay_versions.length > 0 && (
+        <div className="mt-6 flex flex-col gap-2">
+          <EssayVersions versions={submission.essay_versions} />
+        </div>
       )}
 
       <Link

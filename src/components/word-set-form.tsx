@@ -7,6 +7,7 @@ import {
   useTransition,
   type ClipboardEvent,
   type FormEvent,
+  type ReactNode,
 } from "react";
 import Field, { inputClass } from "@/components/field";
 import { ImageButton, ImagesContext, imageKey } from "@/components/word-images";
@@ -37,6 +38,7 @@ export default function WordSetForm({
   saveImage,
   removeImage,
   save,
+  children,
 }: {
   set?: VocabSet;
   // true: ảnh đi theo bộ từ cho cả lớp. false: ảnh của riêng học sinh, đi theo từ.
@@ -46,6 +48,8 @@ export default function WordSetForm({
   saveImage: (word: string, file: File) => Promise<string | void>;
   removeImage?: (word: string) => Promise<void>;
   save: (title: string, words: VocabWord[]) => Promise<SaveResult>;
+  // Ô nhập thêm, đặt dưới tên bộ từ
+  children?: ReactNode;
 }) {
   const images = useContext(ImagesContext)!;
   const nextKey = useRef(1000);
@@ -236,6 +240,7 @@ export default function WordSetForm({
           className={inputClass}
         />
       </Field>
+      {children}
       <div className="flex flex-wrap items-center gap-3 text-sm font-medium">
         <a
           href="/mau-bo-tu.xlsx"

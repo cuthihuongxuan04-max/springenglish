@@ -37,7 +37,9 @@ export async function loadWaiting(
   let homework = supabase
     .from("assignments")
     .select("id, title, due_at, class_id, submissions!inner(student_id)")
-    .is("submissions.graded_at", null);
+    .is("submissions.graded_at", null)
+    // Đã trả bài cho em sửa thì chưa phải chấm
+    .is("submissions.returned_at", null);
   let lessons = supabase
     .from("lessons")
     .select(

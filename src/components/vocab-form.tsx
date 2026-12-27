@@ -1,8 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import { saveVocabSet } from "@/app/teacher/vocabulary/actions";
+import Field, { inputClass } from "@/components/field";
 import { WordImages } from "@/components/word-images";
 import WordSetForm from "@/components/word-set-form";
+import { toInputTime } from "@/lib/dates";
 import { HOMEWORK_BUCKET } from "@/lib/homework";
 import { createClient } from "@/lib/supabase/client";
 import type { VocabSet } from "@/lib/vocab";
@@ -15,8 +18,9 @@ export default function VocabForm({
   set,
 }: {
   classId: string;
-  set?: VocabSet;
+  set?: VocabSet & { due_at: string | null };
 }) {
+  const [due, setDue] = useState(set?.due_at ? toInputTime(set.due_at) : "");
   return (
     <WordImages words={set?.words ?? noWords}>
       <WordSetForm
@@ -31,10 +35,27 @@ export default function VocabForm({
           if (error) throw error;
           return path;
         }}
-        save={(title, words) =>
-          saveVocabSet({ id: set?.id ?? null, classId, title, words })
-        }
-      />
+        save={async (title, words) => {
+          const result = await saveVocabSet({
+            id: set?.id ?? null,
+            classId,
+            title,
+            words,
+            due,
+          });
+          if (!set && result.success) setDue("");
+          return result;
+        }}
+      >
+        <Field label="Hạn học xong, không bắt buộc">
+          <input
+            type="datetime-local"
+            value={due}
+            onChange={(event) => setDue(event.target.value)}
+            className={inputClass}
+          />
+        </Field>
+      </WordSetForm>
     </WordImages>
   );
 }

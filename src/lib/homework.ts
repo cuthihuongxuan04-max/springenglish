@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import type { EssayMark, EssayVersion } from "./essay";
+
 export const HOMEWORK_BUCKET = "homework";
 
 export const skillLabels: Record<string, string> = {
@@ -53,11 +55,16 @@ export type Submission = {
   answers: string[] | null;
   results: (boolean | null)[] | null;
   homework_state: HomeworkState;
+  // Chỗ giáo viên chữa trên bài viết. returned_at: đã trả bài, chờ em sửa lại.
+  essay_marks: EssayMark[];
+  returned_at: string | null;
+  revised_at: string | null;
+  essay_versions: EssayVersion[];
 };
 
 export type SubmissionSummary = Pick<
   Submission,
-  "submitted_at" | "score" | "graded_at" | "homework_state"
+  "submitted_at" | "score" | "graded_at" | "homework_state" | "returned_at"
 >;
 
 export function formatDateTime(value: string) {
@@ -86,6 +93,7 @@ export function submissionStatus(
     : submission.homework_state === "late"
       ? "Hoàn thành muộn"
       : "Đã nộp";
+  if (submission.returned_at) return `${submitted}, đã chữa, chờ sửa lại`;
   return submission.graded_at
     ? `${submitted}, điểm ${submission.score?.toLocaleString("vi-VN")}/10${
         isUnfinished(submission) ? ", chưa hoàn thành" : ""

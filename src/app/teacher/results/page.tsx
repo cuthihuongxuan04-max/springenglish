@@ -1,10 +1,12 @@
 import Link from "next/link";
 import ActionForm from "@/components/action-form";
 import ClassNav from "@/components/class-nav";
+import ExcelButton from "@/components/excel-button";
 import PageShell from "@/components/page-shell";
 import UnitHardQuestions from "@/components/unit-hard-questions";
 import UnitClassSummary from "@/components/unit-summary";
 import { requireTeacherClass } from "@/lib/auth";
+import { resultSheets, unitResultSheets } from "@/lib/class-excel";
 import { formatDate } from "@/lib/dates";
 import {
   classStats,
@@ -61,6 +63,18 @@ export default async function TeacherResultsPage({
         )
       : [];
 
+  const nameOf = ({ profiles }: Member) =>
+    profiles?.full_name ?? profiles?.email ?? "";
+  const unitStudents =
+    members && bank
+      ? members.map((member) => ({
+          id: member.student_id,
+          name: nameOf(member),
+          summary: summarizeUnits(bank, member.student_id, member.joined_at),
+        }))
+      : [];
+  const fileName = `Bảng điểm ${classRow.name}`;
+
   const overall = classStats(ranked.map(({ progress }) => progress));
   const percent = completionPercent(overall);
   const score = (value: number | null) =>
@@ -98,18 +112,15 @@ export default async function TeacherResultsPage({
 
       {members && bank ? (
         <>
-          <UnitClassSummary
-            bank={bank}
-            students={members.map((member) => ({
-              id: member.student_id,
-              name: member.profiles?.full_name ?? member.profiles?.email,
-              summary: summarizeUnits(
-                bank,
-                member.student_id,
-                member.joined_at,
-              ),
-            }))}
-          />
+          <UnitClassSummary bank={bank} students={unitStudents} />
+          {members.length > 0 && (
+            <div className="mt-4">
+              <ExcelButton
+                fileName={fileName}
+                sheets={unitResultSheets(unitStudents, bank)}
+              />
+            </div>
+          )}
           <h2 className="mb-3 mt-8 font-medium">Câu cả lớp hay sai</h2>
           <UnitHardQuestions supabase={supabase} classId={classRow.id} />
         </>
@@ -146,7 +157,21 @@ export default async function TeacherResultsPage({
               </p>
             </section>
           )}
-          <h2 className="mb-1 font-medium">Học sinh ({members.length})</h2>
+          <div className="mb-1 flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-medium">Học sinh ({members.length})</h2>
+            {members.length > 0 && (
+              <ExcelButton
+                fileName={fileName}
+                sheets={resultSheets(
+                  ranked.map(({ member, progress }) => ({
+                    name: nameOf(member),
+                    progress,
+                  })),
+                  data,
+                )}
+              />
+            )}
+          </div>
           <p className="mb-3 text-sm text-foreground/70">
             Cứ đủ {SESSIONS_PER_REPORT} buổi điểm danh (tính cả buổi vắng), web
             tự làm báo cáo cho từng em.

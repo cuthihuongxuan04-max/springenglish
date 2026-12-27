@@ -4,6 +4,7 @@ import {
   submissionStatus,
   type SubmissionSummary,
 } from "./homework";
+import type { ClassVocabSet, VocabProgress } from "./vocab";
 import {
   commentStatus,
   countRedo,
@@ -34,7 +35,7 @@ export type SpeakingRow = LessonContent & {
 // dueAt null: cô bảo quay lại nhưng không đặt hạn
 export type TodoItem = {
   id: string;
-  kind: "homework" | "speaking";
+  kind: "homework" | "speaking" | "vocab";
   title: string;
   label: string;
   dueAt: string | null;
@@ -43,18 +44,32 @@ export type TodoItem = {
 };
 
 export const homeworkLeft = ([submission]: HomeworkRow["submissions"]) =>
-  !submission || isUnfinished(submission);
+  !submission || isUnfinished(submission) || Boolean(submission.returned_at);
 
 export const speakingLeft = (lesson: SpeakingRow) =>
   lesson.recordings.length < lesson.sentences.length ||
   countRedo(lesson.speaking_comments, lesson.recordings) > 0;
+
+// Bộ từ có hạn mà em chưa ôn hết
+export function vocabLeft(sets: ClassVocabSet[], progress: VocabProgress[]) {
+  return sets.flatMap((set) => {
+    const own = progress.find(({ set_id }) => set_id === set.id);
+    return set.due_at && own && own.studied < own.total
+      ? [{ ...set, studied: own.studied, total: own.total }]
+      : [];
+  });
+}
 
 const time = (value: string | null) => (value ? new Date(value).getTime() : 0);
 const isPast = (value: string | null) =>
   value !== null && time(value) < Date.now();
 
 // Bài em còn phải làm. overdue: mới quá hạn lên trước. upcoming: gần hạn lên trước.
-export function todoItems(homework: HomeworkRow[], lessons: SpeakingRow[]) {
+export function todoItems(
+  homework: HomeworkRow[],
+  lessons: SpeakingRow[],
+  vocab: ReturnType<typeof vocabLeft> = [],
+) {
   const items: TodoItem[] = [
     ...homework
       .filter((item) => homeworkLeft(item.submissions))
@@ -63,8 +78,9 @@ export function todoItems(homework: HomeworkRow[], lessons: SpeakingRow[]) {
         kind: "homework" as const,
         title: item.title,
         label: `Bài tập, ${skillLabels[item.skill]}`,
-        dueAt: item.due_at,
-        overdue: isPast(item.due_at),
+        // Bài được trả để sửa thì hạn cũ không còn ý nghĩa
+        dueAt: item.submissions[0]?.returned_at ? null : item.due_at,
+        overdue: !item.submissions[0]?.returned_at && isPast(item.due_at),
         status: submissionStatus(item.due_at, item.submissions[0]),
       })),
     ...lessons.filter(speakingLeft).map((lesson) => {
@@ -85,6 +101,15 @@ export function todoItems(homework: HomeworkRow[], lessons: SpeakingRow[]) {
           commentStatus(comments, recordings),
       };
     }),
+    ...vocab.map((set) => ({
+      id: set.id,
+      kind: "vocab" as const,
+      title: set.title,
+      label: "Học từ vựng",
+      dueAt: set.due_at,
+      overdue: isPast(set.due_at),
+      status: `Đã học ${set.studied}/${set.total} từ`,
+    })),
   ];
   return {
     overdue: items

@@ -38,7 +38,8 @@ function FilePlayer({
         // Học sinh bấm dừng ngay lúc vừa phát
       });
       timer.current = setInterval(() => {
-        if (player.seeking || (player.currentTime < end && !player.ended)) return;
+        if (player.seeking || (player.currentTime < end && !player.ended))
+          return;
         clearInterval(timer.current);
         player.pause();
         onEnd?.();
@@ -49,6 +50,9 @@ function FilePlayer({
       video.current?.pause();
     },
     getTime: () => video.current?.currentTime ?? 0,
+    setRate(rate) {
+      if (video.current) video.current.playbackRate = rate;
+    },
   }));
 
   useEffect(() => () => clearInterval(timer.current), []);
@@ -91,7 +95,7 @@ function StoredPlayer({
     let closed = false;
     videoUrl(path).then(
       (value) => !closed && setUrl(value),
-      (problem: Error) => !closed && setError(problem.message)
+      (problem: Error) => !closed && setError(problem.message),
     );
     return () => {
       closed = true;

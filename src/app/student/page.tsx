@@ -1,4 +1,5 @@
 import Link from "next/link";
+import InstallApp from "@/components/install-app";
 import PageShell from "@/components/page-shell";
 import SingleFieldForm from "@/components/single-field-form";
 import StudyStreak from "@/components/study-streak";
@@ -52,6 +53,7 @@ export default async function StudentPage() {
           inputClassName="uppercase"
         />
       </div>
+      <InstallApp />
     </PageShell>
   );
 }

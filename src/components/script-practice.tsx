@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { submitScriptPractice } from "@/app/student/homework/actions";
 import ActionForm from "@/components/action-form";
 import ExerciseSection, {
@@ -10,6 +9,7 @@ import ReadingTools from "@/components/reading-tools";
 import ScriptView from "@/components/script-view";
 import SlotInput from "@/components/slot-input";
 import { splitScripts } from "@/lib/guide";
+import { useAnswers } from "@/lib/use-answers";
 import { SLOT } from "@/lib/worksheet";
 
 // Bài nghe dưới 70%: em nghe lại và điền từ còn thiếu trong script, xong mới xem được lời giải
@@ -29,37 +29,7 @@ export default function ScriptPractice({
   marksKey: string;
 }) {
   const total = script.split(SLOT).length - 1;
-  const [answers, setAnswers] = useState<string[]>(() =>
-    Array.from({ length: total }, () => ""),
-  );
-
-  useEffect(() => {
-    try {
-      const draft: unknown = JSON.parse(localStorage.getItem(draftKey) ?? "");
-      if (
-        Array.isArray(draft) &&
-        draft.length === total &&
-        draft.every((answer) => typeof answer === "string")
-      ) {
-        // Máy chủ không đọc được bài nháp nên phải điền sau khi trang đã mở
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setAnswers(draft);
-      }
-    } catch {
-      // Chưa có bài nháp, hoặc trình duyệt không cho lưu
-    }
-  }, [draftKey, total]);
-
-  function change(index: number, value: string) {
-    const next = answers.map((answer, i) => (i === index ? value : answer));
-    setAnswers(next);
-    try {
-      localStorage.setItem(draftKey, JSON.stringify(next));
-    } catch {
-      // Không lưu được bài nháp thì em vẫn làm và nộp bình thường
-    }
-  }
-
+  const { answers, change } = useAnswers(total, null, draftKey);
   const done = answers.filter((answer) => answer.trim()).length;
   const parts = splitScripts(script);
   const startOf = (part: number) =>

@@ -2,9 +2,11 @@ import Form from "next/form";
 import Link from "next/link";
 import ActionForm from "@/components/action-form";
 import ClassNav from "@/components/class-nav";
+import ExcelButton from "@/components/excel-button";
 import Field, { inputClass } from "@/components/field";
 import PageShell from "@/components/page-shell";
 import { requireTeacherClass } from "@/lib/auth";
+import { attendanceSheet } from "@/lib/class-excel";
 import { formatDate, isDate, todayInVietnam } from "@/lib/dates";
 import { deleteSession, saveAttendance } from "./actions";
 
@@ -176,9 +178,23 @@ export default async function AttendancePage({
 
       {sessions && sessions.length > 0 && (
         <>
-          <h2 className="mb-2 mt-8 font-medium">
-            Các buổi đã điểm danh ({sessions.length})
-          </h2>
+          <div className="mb-2 mt-8 flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-medium">
+              Các buổi đã điểm danh ({sessions.length})
+            </h2>
+            {members && members.length > 0 && (
+              <ExcelButton
+                fileName={`Điểm danh ${selected.name}`}
+                sheets={attendanceSheet(
+                  members.map(({ student_id, profiles }) => ({
+                    id: student_id,
+                    name: profiles?.full_name ?? profiles?.email ?? "",
+                  })),
+                  sessions,
+                )}
+              />
+            )}
+          </div>
           <ul className="flex flex-col divide-y divide-accent-dark/10 text-sm">
             {sessions.map((item) => {
               const present = item.attendance.filter((a) => a.present).length;

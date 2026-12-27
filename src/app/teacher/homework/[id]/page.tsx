@@ -9,8 +9,13 @@ import EditAssignment from "@/components/edit-assignment";
 import FileLinks from "@/components/file-links";
 import GradeFields from "@/components/grade-fields";
 import GuideField from "@/components/guide-field";
+import EssayMarker from "@/components/essay-marker";
+import { EssayVersions } from "@/components/essay-review";
+import HardQuestions from "@/components/hard-questions";
 import PageShell from "@/components/page-shell";
 import ReviewDueForm from "@/components/review-due-form";
+import VideoGapField from "@/components/video-gap-field";
+import { VideoGapReview } from "@/components/video-gaps";
 import WorksheetField from "@/components/worksheet-field";
 import WorksheetReview from "@/components/worksheet-review";
 import WorkTabs from "@/components/work-tabs";
@@ -38,6 +43,7 @@ import {
 } from "@/lib/homework";
 import { aiGradingEnabled } from "@/lib/homework-ai";
 import { exercisesOf, sheetExercises, type Sheet } from "@/lib/worksheet";
+import { hardQuestions } from "@/lib/hard-questions";
 import {
   gradeSubmission,
   saveAiKey,
@@ -82,7 +88,7 @@ export default async function TeacherAssignmentPage({
   const { data: assignment } = await supabase
     .from("assignments")
     .select(
-      "id, class_id, title, instructions, skill, stage, due_at, review_due_at, files, classes(name), questions, sheet, submissions(id, student_id, content, files, submitted_at, score, feedback, graded_at, answers, results, homework_state, submission_ai_grades(result, created_at)), assignment_ai_keys(content)",
+      "id, class_id, title, instructions, skill, stage, due_at, review_due_at, files, classes(name), questions, sheet, submissions(id, student_id, content, files, submitted_at, score, feedback, graded_at, answers, results, homework_state, essay_marks, returned_at, revised_at, essay_versions(number, content, marks, score, feedback), submission_ai_grades(result, created_at)), assignment_ai_keys(content)",
     )
     .eq("id", id)
     .maybeSingle()
@@ -136,6 +142,22 @@ export default async function TeacherAssignmentPage({
     savedKey?.answers ?? [],
   );
 
+  // Bài xem video điền từ
+  const video = assignment.sheet?.video;
+  const nameOf = (studentId: string) => {
+    const profile = members?.find(
+      (member) => member.student_id === studentId,
+    )?.profiles;
+    return profile?.full_name ?? profile?.email ?? undefined;
+  };
+  const hard = hardQuestions(
+    assignment,
+    // Em đã rời lớp thì không tính nữa
+    assignment.submissions.filter(({ student_id }) => nameOf(student_id)),
+    savedKey?.answers ?? [],
+    nameOf,
+  );
+
   const solution = guide?.items.some(hasContent)
     ? {
         items: guide.items,
@@ -143,17 +165,30 @@ export default async function TeacherAssignmentPage({
       }
     : undefined;
 
+  const savedSheet = assignment.sheet && {
+    sheet: assignment.sheet,
+    key: assignment.questions.map(({ section, label }, index) => ({
+      section,
+      label,
+      accepted: savedKey?.answers[index] ?? [],
+    })),
+  };
+
   // Bài làm trên web thì web đã tự chấm, không có file nào cho AI đọc
   const useAi = aiGradingEnabled() && !assignment.sheet;
   // Học sinh nộp lại thì kết quả AI chấm bài cũ không còn đúng
   const aiGradeOf = ({
     submission_ai_grades: ai,
     submitted_at,
+    revised_at,
   }: AssignmentDetail["submissions"][number]) =>
-    ai && new Date(ai.created_at) > new Date(submitted_at) ? ai : null;
+    ai && new Date(ai.created_at) > new Date(revised_at ?? submitted_at)
+      ? ai
+      : null;
   const waiting = assignment.submissions.filter(
     (item) =>
       !item.graded_at &&
+      !item.returned_at &&
       !aiGradeOf(item) &&
       (item.files.length > 0 || item.content),
   );
@@ -198,6 +233,16 @@ export default async function TeacherAssignmentPage({
               <p className="text-sm text-foreground/70">
                 Lớp này chưa có học sinh nào.
               </p>
+            )}
+            {hard.length > 0 && (
+              <details className="mb-4 rounded-2xl border border-accent-dark/20 px-4 py-3">
+                <summary className="cursor-pointer font-medium text-accent-dark">
+                  Câu cả lớp hay sai
+                </summary>
+                <div className="mt-3">
+                  <HardQuestions items={hard} />
+                </div>
+              </details>
             )}
             {assignment.submissions.length > 0 && (
               <p className="mb-3 text-sm text-foreground/70">
@@ -248,16 +293,31 @@ export default async function TeacherAssignmentPage({
                   >
                     {submission ? (
                       <details
-                        data-waiting={!submission.graded_at || undefined}
+                        data-waiting={
+                          (!submission.graded_at && !submission.returned_at) ||
+                          undefined
+                        }
                         className="scroll-mt-24"
                       >
                         <summary className="cursor-pointer">{heading}</summary>
                         <div className="mt-3 flex flex-col gap-3">
-                          {submission.content && (
+                          {submission.content && !submission.answers && (
+                            <EssayMarker
+                              key={
+                                submission.revised_at ?? submission.submitted_at
+                              }
+                              submissionId={submission.id}
+                              content={submission.content}
+                              marks={submission.essay_marks}
+                              returned={submission.returned_at !== null}
+                            />
+                          )}
+                          {submission.content && submission.answers && (
                             <p className="whitespace-pre-wrap break-words rounded-xl bg-background px-4 py-3">
                               {submission.content}
                             </p>
                           )}
+                          <EssayVersions versions={submission.essay_versions} />
                           <FileLinks files={submission.files} links={links} />
                           {submission.answers && (
                             <details>
@@ -265,7 +325,15 @@ export default async function TeacherAssignmentPage({
                                 Xem bài làm
                               </summary>
                               <div className="mt-3">
-                                {assignment.sheet ? (
+                                {assignment.sheet?.video ? (
+                                  <VideoGapReview
+                                    showVideo={false}
+                                    sheet={assignment.sheet}
+                                    answers={submission.answers}
+                                    results={submission.results}
+                                    answerKey={savedKey?.answers}
+                                  />
+                                ) : assignment.sheet ? (
                                   <WorksheetReview
                                     exercises={sheetExercises(
                                       assignment.sheet,
@@ -359,15 +427,18 @@ export default async function TeacherAssignmentPage({
                 assignment={assignment}
                 open={edit === "1"}
                 skillLocked={
-                  assignment.sheet !== null && assignment.submissions.length > 0
+                  assignment.sheet !== null &&
+                  (video !== undefined || assignment.submissions.length > 0)
                 }
               />
               {(assignment.sheet || assignment.submissions.length === 0) && (
                 <details className="rounded-2xl border border-accent-dark/20 px-4 py-3">
                   <summary className="cursor-pointer font-medium text-accent-dark">
-                    {assignment.sheet
-                      ? `Đề và đáp án trên web (${assignment.questions.length} câu)`
-                      : "Cho học sinh làm bài trên web"}
+                    {video
+                      ? `Video và các từ đã đục (${assignment.questions.length} từ)`
+                      : assignment.sheet
+                        ? `Đề và đáp án trên web (${assignment.questions.length} câu)`
+                        : "Cho học sinh làm bài trên web"}
                   </summary>
                   <div className="mt-4">
                     <ActionForm
@@ -384,22 +455,18 @@ export default async function TeacherAssignmentPage({
                         name="assignmentId"
                         value={assignment.id}
                       />
-                      <WorksheetField
-                        key={assignment.sheet ? "edit" : "new"}
-                        answersOnly={assignment.submissions.length > 0}
-                        initial={
-                          assignment.sheet && {
-                            sheet: assignment.sheet,
-                            key: assignment.questions.map(
-                              ({ section, label }, index) => ({
-                                section,
-                                label,
-                                accepted: savedKey?.answers[index] ?? [],
-                              }),
-                            ),
-                          }
-                        }
-                      />
+                      {video ? (
+                        <VideoGapField
+                          answersOnly={assignment.submissions.length > 0}
+                          initial={savedSheet}
+                        />
+                      ) : (
+                        <WorksheetField
+                          key={assignment.sheet ? "edit" : "new"}
+                          answersOnly={assignment.submissions.length > 0}
+                          initial={savedSheet}
+                        />
+                      )}
                     </ActionForm>
                   </div>
                 </details>
@@ -452,7 +519,7 @@ export default async function TeacherAssignmentPage({
                   </div>
                 </details>
               )}
-              {assignment.questions.length > 0 && (
+              {assignment.questions.length > 0 && !video && (
                 <details className="rounded-2xl border border-accent-dark/20 px-4 py-3">
                   <summary className="cursor-pointer font-medium text-accent-dark">
                     Lời giải chi tiết

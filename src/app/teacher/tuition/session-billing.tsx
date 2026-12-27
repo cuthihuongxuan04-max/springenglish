@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import ActionForm from "@/components/action-form";
+import ExcelButton from "@/components/excel-button";
 import ParentContacts from "@/components/parent-contacts";
 import ParentMessage from "@/components/parent-message";
 import PaymentQr from "@/components/payment-qr";
@@ -104,7 +105,9 @@ export default async function SessionBilling({
     const progress = studentProgress(data, student.id, student.name);
     const days = data.sessions
       .flatMap(({ held_on: day, attendance }) => {
-        const record = attendance.find((item) => item.student_id === student.id);
+        const record = attendance.find(
+          (item) => item.student_id === student.id,
+        );
         return record ? [{ day, excused: record.excused }] : [];
       })
       .sort((a, b) => a.day.localeCompare(b.day));
@@ -125,7 +128,7 @@ export default async function SessionBilling({
         contact: matched.get(student.id),
         notice: notices.data.find(
           (item) =>
-            item.student_id === student.id && item.period === report.period
+            item.student_id === student.id && item.period === report.period,
         ),
         message:
           fee &&
@@ -147,7 +150,9 @@ export default async function SessionBilling({
   const groups = [
     {
       title: "Cần gửi phụ huynh",
-      items: periods.filter(({ notice }) => !notice?.sent_at && !notice?.paid_at),
+      items: periods.filter(
+        ({ notice }) => !notice?.sent_at && !notice?.paid_at,
+      ),
     },
     {
       title: "Đã gửi, chờ đóng học phí",
@@ -160,7 +165,7 @@ export default async function SessionBilling({
     { student, report, fee }: Period,
     label: string,
     next: { sent: boolean; paid: boolean },
-    quiet = false
+    quiet = false,
   ) {
     return (
       <ActionForm action={saveNotice} buttonLabel={label} quiet={quiet}>
@@ -196,15 +201,19 @@ export default async function SessionBilling({
             </p>
           ) : (
             <p className="text-red-600">
-              Chưa có giá buổi học cho những buổi này. Mở Cài đặt học phí ở
-              cuối trang, chọn đúng tháng bắt đầu rồi đặt giá.
+              Chưa có giá buổi học cho những buổi này. Mở Cài đặt học phí ở cuối
+              trang, chọn đúng tháng bắt đầu rồi đặt giá.
             </p>
           )}
           {!contact && (
-            <p className="text-red-600">Chưa có số Zalo phụ huynh, thêm ở Cài đặt học phí cuối trang.</p>
+            <p className="text-red-600">
+              Chưa có số Zalo phụ huynh, thêm ở Cài đặt học phí cuối trang.
+            </p>
           )}
           {notice?.sent_at && (
-            <p className="text-accent-dark">Đã gửi ngày {day(notice.sent_at)}</p>
+            <p className="text-accent-dark">
+              Đã gửi ngày {day(notice.sent_at)}
+            </p>
           )}
           {notice?.paid_at && (
             <p className="text-accent-dark">
@@ -223,12 +232,25 @@ export default async function SessionBilling({
         {fee && (
           <div className="flex flex-wrap gap-2">
             {notice?.paid_at ? (
-              noticeForm(item, "Bỏ đánh dấu đã đóng", { sent, paid: false }, true)
+              noticeForm(
+                item,
+                "Bỏ đánh dấu đã đóng",
+                { sent, paid: false },
+                true,
+              )
             ) : (
               <>
                 {sent
-                  ? noticeForm(item, "Bỏ đánh dấu đã gửi", { sent: false, paid: false }, true)
-                  : noticeForm(item, "Đánh dấu đã gửi", { sent: true, paid: false })}
+                  ? noticeForm(
+                      item,
+                      "Bỏ đánh dấu đã gửi",
+                      { sent: false, paid: false },
+                      true,
+                    )
+                  : noticeForm(item, "Đánh dấu đã gửi", {
+                      sent: true,
+                      paid: false,
+                    })}
                 {noticeForm(item, "Đã đóng tiền", { sent, paid: true }, !sent)}
               </>
             )}
@@ -240,6 +262,40 @@ export default async function SessionBilling({
 
   return (
     <div className="flex flex-col gap-4">
+      {periods.length > 0 && (
+        <ExcelButton
+          fileName={`Học phí ${className}`}
+          sheets={[
+            {
+              name: "Học phí",
+              rows: [
+                [
+                  "Học sinh",
+                  "Kỳ",
+                  "Từ ngày",
+                  "Đến ngày",
+                  "Vắng có phép",
+                  "Vắng không phép",
+                  "Phải thu",
+                  "Đã gửi phụ huynh",
+                  "Đã đóng",
+                ],
+                ...periods.map(({ student, report, fee, notice }) => [
+                  student.name,
+                  `Lần ${report.period}`,
+                  formatDate(report.from),
+                  formatDate(report.to),
+                  report.excused,
+                  report.absent - report.excused,
+                  notice?.paid_at ? notice.amount : fee?.amount,
+                  notice?.sent_at ? day(notice.sent_at) : "Chưa",
+                  notice?.paid_at ? day(notice.paid_at) : "Chưa",
+                ]),
+              ],
+            },
+          ]}
+        />
+      )}
       {groups.map(({ title, items }) => (
         <section key={title} className="flex flex-col gap-3">
           <h2 className="mt-2 font-medium">

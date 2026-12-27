@@ -3,7 +3,7 @@ import { shortName } from "@/lib/progress";
 import { mailStudents } from "@/lib/student-mail";
 
 export type Reminder = {
-  kind: "homework" | "lesson";
+  kind: "homework" | "lesson" | "vocab";
   work_id: string;
   student_id: string;
   title: string;
@@ -15,7 +15,9 @@ export type Reminder = {
   full_name: string | null;
 };
 
-const paths = { homework: "homework", lesson: "speaking" };
+const paths = { homework: "homework", lesson: "speaking", vocab: "vocabulary" };
+const labelOf = ({ kind, stage }: Reminder) =>
+  stage ? stageLabels[stage] : kind === "vocab" ? "Học từ vựng" : "Luyện nói";
 
 export function reminderEmail(items: Reminder[], siteUrl: string | null) {
   const { class_name: className, full_name: fullName } = items[0];
@@ -26,7 +28,7 @@ export function reminderEmail(items: Reminder[], siteUrl: string | null) {
       "",
       `Em còn ${items.length} bài chưa xong ở lớp ${className}:`,
       ...items.flatMap((item) => [
-        `- ${item.title} (${item.stage ? stageLabels[item.stage] : "Luyện nói"}, hạn ${formatDateTime(item.due_at)})`,
+        `- ${item.title} (${labelOf(item)}, hạn ${formatDateTime(item.due_at)})`,
         ...(siteUrl
           ? [
               `  Làm bài tại: ${siteUrl}/student/${paths[item.kind]}/${item.work_id}`,

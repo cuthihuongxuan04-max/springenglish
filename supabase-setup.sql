@@ -554,6 +554,13 @@ create table if not exists public.submissions (
   unique (assignment_id, student_id)
 );
 
+-- Chữa bài viết ngay trên bài.
+-- essay_marks: [{"start": 0, "end": 5, "kind": "tense", "note": "went"}], vị trí tính trên content.
+-- returned_at: giáo viên đã trả bài, đang chờ em sửa lại. revised_at: lần em sửa gần nhất.
+alter table public.submissions add column if not exists essay_marks jsonb not null default '[]';
+alter table public.submissions add column if not exists returned_at timestamptz;
+alter table public.submissions add column if not exists revised_at timestamptz;
+
 create index if not exists assignments_class_id_idx on public.assignments (class_id);
 create index if not exists submissions_student_id_idx on public.submissions (student_id);
 
@@ -3960,6 +3967,8 @@ security definer set search_path = ''
 as $$
 begin
   if new.graded_at is not null
+    -- Trả bài cho em sửa thì đã có thông báo riêng
+    and new.returned_at is not distinct from old.returned_at
     and auth.uid() is distinct from new.student_id
     and (old.graded_at is null
       or (old.score, old.feedback) is distinct from (new.score, new.feedback)) then
@@ -4074,7 +4083,7 @@ as $$
     select 'homework', a.id, a.title, c.name, a.review_due_at, (
       select count(*)::integer from public.submissions s
       join public.class_members m on m.class_id = a.class_id and m.student_id = s.student_id
-      where s.assignment_id = a.id and s.graded_at is null
+      where s.assignment_id = a.id and s.graded_at is null and s.returned_at is null
     )
     from public.assignments a join public.classes c on c.id = a.class_id
     where a.review_due_at is not null and public.is_class_staff(a.class_id)
@@ -4119,6 +4128,15 @@ create table if not exists public.word_cards (
   primary key (student_id, word)
 );
 create index if not exists word_cards_due_idx on public.word_cards (student_id, due_on);
+
+-- due_at: hạn học bộ từ, trống là không có hạn. reviewed_at: lần ôn gần nhất, trống là em mới
+-- lưu từ chứ chưa ôn. misses: số lần em trả lời sai hoặc bấm chưa nhớ.
+alter table public.vocab_sets add column if not exists due_at timestamptz;
+alter table public.word_cards add column if not exists reviewed_at timestamptz;
+alter table public.word_cards add column if not exists misses integer not null default 0;
+-- Từ đã ôn trước khi có cột này
+update public.word_cards set reviewed_at = created_at
+where reviewed_at is null and (box > 0 or not saved);
 
 -- Bộ từ riêng của từng học sinh: em tự tạo, hoặc web tự gom từ em lưu khi làm một bài (assignment_id)
 create table if not exists public.student_word_sets (
@@ -4415,12 +4433,16 @@ declare
   waits constant integer[] := array[1, 3, 7, 14, 30, 60];
 begin
   perform private.check_word_owner(p_word);
-  insert into public.word_cards as c (student_id, word, ipa, meaning, box, due_on)
+  insert into public.word_cards as c
+    (student_id, word, ipa, meaning, box, due_on, reviewed_at, misses)
   values (auth.uid(), lower(trim(p_word)), coalesce(p_ipa, ''), trim(p_meaning),
-    case when p_known then 1 else 0 end, today + 1)
+    case when p_known then 1 else 0 end, today + 1, now(),
+    case when p_known then 0 else 1 end)
   on conflict (student_id, word) do update set
     ipa = excluded.ipa,
     meaning = excluded.meaning,
+    reviewed_at = now(),
+    misses = c.misses + excluded.misses,
     box = case
       when not p_known then 0
       when c.due_on > today then c.box
@@ -4587,6 +4609,18 @@ as $$
       where r.lesson_id = l.id and r.student_id = m.student_id
         and r.sentence < jsonb_array_length(l.sentences)
     ) < jsonb_array_length(l.sentences)
+    union all
+    select 'vocab', v.id, v.class_id, v.title, null, v.due_at, m.student_id
+    from public.vocab_sets v
+    join public.class_members m on m.class_id = v.class_id
+    where v.due_at is not null and exists (
+      select 1 from jsonb_array_elements(v.words) w
+      where not exists (
+        select 1 from public.word_cards k
+        where k.student_id = m.student_id and k.word = lower(trim(w->>'word'))
+          and k.reviewed_at is not null
+      )
+    )
   ), due as (
     select w.*, c.name as class_name
     from work w
@@ -4643,3 +4677,204 @@ as $$
 $$;
 revoke execute on function public.storage_used() from public, anon;
 grant execute on function public.storage_used() to authenticated;
+
+-- ===== Ai đã học bộ từ của lớp =====
+-- p_due_at = null là bỏ hạn
+create or replace function public.set_vocab_due(p_id uuid, p_due_at timestamptz)
+returns void
+language plpgsql
+security definer set search_path = ''
+as $$
+begin
+  update public.vocab_sets set due_at = p_due_at
+  where id = p_id and public.is_class_staff(class_id);
+  if not found then
+    raise exception 'NOT_CLASS_STAFF';
+  end if;
+end;
+$$;
+
+-- Giáo viên thấy cả lớp, học sinh chỉ thấy của mình
+create or replace function public.vocab_progress(p_class_id uuid)
+returns table (set_id uuid, student_id uuid, total integer, studied integer, known integer)
+language sql stable
+security definer set search_path = ''
+as $$
+  select v.id, m.student_id, count(*)::integer, count(c.word)::integer,
+    (count(*) filter (where c.box > 0))::integer
+  from public.vocab_sets v
+  join public.class_members m on m.class_id = v.class_id
+  cross join lateral (
+    select distinct lower(trim(item->>'word')) as word
+    from jsonb_array_elements(v.words) item
+  ) w
+  left join public.word_cards c
+    on c.student_id = m.student_id and c.word = w.word and c.reviewed_at is not null
+  where v.class_id = p_class_id
+    and (m.student_id = auth.uid() or public.is_class_staff(p_class_id))
+  group by v.id, m.student_id;
+$$;
+
+-- Các từ nhiều em trong lớp từng trả lời sai nhất
+create or replace function public.vocab_hard_words(p_set_id uuid)
+returns table (word text, missed integer, names text)
+language sql stable
+security definer set search_path = ''
+as $$
+  select w.word, count(*)::integer,
+    string_agg(coalesce(p.full_name, p.email), ', ' order by p.full_name)
+  from public.vocab_sets v
+  cross join lateral (
+    select distinct lower(trim(item->>'word')) as word
+    from jsonb_array_elements(v.words) item
+  ) w
+  join public.class_members m on m.class_id = v.class_id
+  join public.word_cards c on c.student_id = m.student_id and c.word = w.word and c.misses > 0
+  join public.profiles p on p.id = m.student_id
+  where v.id = p_set_id and public.is_class_staff(v.class_id)
+  group by w.word
+  order by 2 desc, 1
+  limit 20;
+$$;
+
+revoke execute on function
+  public.set_vocab_due(uuid, timestamptz), public.vocab_progress(uuid),
+  public.vocab_hard_words(uuid)
+from public, anon;
+grant execute on function
+  public.set_vocab_due(uuid, timestamptz), public.vocab_progress(uuid),
+  public.vocab_hard_words(uuid)
+to authenticated;
+
+-- ===== Chữa bài viết ngay trên bài =====
+-- Các bản cũ của bài viết, kèm lỗi giáo viên đã chữa
+create table if not exists public.essay_versions (
+  submission_id uuid not null references public.submissions(id) on delete cascade,
+  number integer not null,
+  content text not null,
+  marks jsonb not null,
+  score numeric(3, 1),
+  feedback text not null,
+  created_at timestamptz not null default now(),
+  primary key (submission_id, number)
+);
+alter table public.essay_versions enable row level security;
+revoke all on public.essay_versions from anon, authenticated;
+grant select on public.essay_versions to authenticated;
+drop policy if exists "Essay versions: staff and self" on public.essay_versions;
+create policy "Essay versions: staff and self"
+  on public.essay_versions for select to authenticated
+  using (exists (select 1 from public.submissions s where s.id = submission_id));
+
+-- Bài đã chữa mà em đổi nội dung thì cất bản cũ, bản mới chờ chấm lại từ đầu
+create or replace function private.keep_essay_version()
+returns trigger
+language plpgsql
+security definer set search_path = ''
+as $$
+begin
+  if new.content is distinct from old.content
+    and (old.essay_marks <> '[]' or old.returned_at is not null) then
+    insert into public.essay_versions (submission_id, number, content, marks, score, feedback)
+    select old.id, count(*) + 1, old.content, old.essay_marks, old.score, old.feedback
+    from public.essay_versions where submission_id = old.id;
+    new.essay_marks := '[]';
+    new.returned_at := null;
+    new.score := null;
+    new.feedback := '';
+    new.graded_at := null;
+  end if;
+  return new;
+end;
+$$;
+create or replace trigger keep_essay_version before update of content on public.submissions
+  for each row execute function private.keep_essay_version();
+
+-- p_content: bản giáo viên đang xem, em vừa nộp bản khác thì không lưu nhầm chỗ.
+-- p_note = null là giữ nhận xét cũ. p_return: trả bài cho em sửa lại.
+create or replace function public.mark_essay(
+  p_submission_id uuid, p_content text, p_marks jsonb, p_note text, p_return boolean
+)
+returns void
+language plpgsql
+security definer set search_path = ''
+as $$
+declare
+  target public.submissions;
+begin
+  select * into target from public.submissions where id = p_submission_id for update;
+  if target.id is null or not public.is_assignment_staff(target.assignment_id) then
+    raise exception 'NOT_CLASS_STAFF';
+  end if;
+  if target.content = '' or target.content is distinct from p_content then
+    raise exception 'CONTENT_CHANGED';
+  end if;
+  if jsonb_typeof(p_marks) is distinct from 'array' then
+    raise exception 'INVALID_MARKS';
+  end if;
+  if jsonb_array_length(p_marks) > 300 or exists (
+    select 1 from jsonb_array_elements(p_marks) m
+    where coalesce(m->>'start', '') !~ '^\d{1,5}$'
+      or coalesce(m->>'end', '') !~ '^\d{1,5}$'
+      or char_length(coalesce(m->>'kind', '')) not between 1 and 20
+      or char_length(coalesce(m->>'note', '')) > 500
+  ) then
+    raise exception 'INVALID_MARKS';
+  end if;
+
+  update public.submissions
+  set essay_marks = p_marks, feedback = coalesce(trim(p_note), feedback),
+      returned_at = case when p_return then now() else returned_at end
+  where id = p_submission_id;
+  if p_return then
+    insert into public.notifications (user_id, class_id, kind, message, path)
+    select target.student_id, a.class_id, 'redo',
+      'Giáo viên đã chữa bài, em sửa lại nhé: ' || a.title, '/student/homework/' || a.id
+    from public.assignments a where a.id = target.assignment_id;
+  end if;
+end;
+$$;
+
+-- Em nộp bản sửa của bài đã được trả. Giữ nguyên ngày nộp lần đầu nên không bị tính nộp muộn.
+create or replace function public.revise_essay(p_assignment_id uuid, p_content text)
+returns void
+language plpgsql
+security definer set search_path = ''
+as $$
+declare
+  target public.submissions;
+begin
+  select s.* into target
+  from public.submissions s join public.assignments a on a.id = s.assignment_id
+  where s.assignment_id = p_assignment_id and s.student_id = auth.uid()
+    and public.is_class_member(a.class_id)
+  for update of s;
+  if target.returned_at is null then
+    raise exception 'NOT_RETURNED';
+  end if;
+  if trim(coalesce(p_content, '')) in ('', target.content) then
+    raise exception 'NOT_REVISED';
+  end if;
+  update public.submissions set content = trim(p_content), revised_at = now()
+  where id = target.id;
+end;
+$$;
+
+revoke execute on function
+  public.mark_essay(uuid, text, jsonb, text, boolean), public.revise_essay(uuid, text)
+from public, anon;
+grant execute on function
+  public.mark_essay(uuid, text, jsonb, text, boolean), public.revise_essay(uuid, text)
+to authenticated;
+
+-- ===== Nhắc giáo viên tải bản sao lưu =====
+alter table public.profiles add column if not exists backed_up_at timestamptz;
+create or replace function public.mark_backed_up()
+returns void
+language sql
+security definer set search_path = ''
+as $$
+  update public.profiles set backed_up_at = now() where id = auth.uid() and role = 'teacher';
+$$;
+revoke execute on function public.mark_backed_up() from public, anon;
+grant execute on function public.mark_backed_up() to authenticated;

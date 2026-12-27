@@ -1,16 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import ExerciseSection, {
   type PlayableExercise,
 } from "@/components/exercise-section";
 import SlotInput from "@/components/slot-input";
 import WorksheetView from "@/components/worksheet-view";
 import type { Question } from "@/lib/answer-key";
+import { useAnswers } from "@/lib/use-answers";
 import type { Sheet } from "@/lib/worksheet";
 
-// Học sinh làm bài ngay trên đề. Bài đang làm dở được giữ trên máy của em, lỡ tắt trang
-// thì mở lại vẫn còn.
+// Học sinh làm bài ngay trên đề
 export default function WorksheetForm({
   exercises,
   questions,
@@ -22,38 +21,7 @@ export default function WorksheetForm({
   answers?: string[] | null;
   draftKey: string;
 }) {
-  const [answers, setAnswers] = useState(
-    () => submitted ?? questions.map(() => ""),
-  );
-
-  useEffect(() => {
-    if (submitted) return;
-    try {
-      const draft: unknown = JSON.parse(localStorage.getItem(draftKey) ?? "");
-      if (
-        Array.isArray(draft) &&
-        draft.length === questions.length &&
-        draft.every((answer) => typeof answer === "string")
-      ) {
-        // Máy chủ không đọc được bài nháp nên phải điền sau khi trang đã mở
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setAnswers(draft);
-      }
-    } catch {
-      // Chưa có bài nháp, hoặc trình duyệt không cho lưu
-    }
-  }, [draftKey, questions.length, submitted]);
-
-  function change(index: number, value: string) {
-    const next = answers.map((answer, i) => (i === index ? value : answer));
-    setAnswers(next);
-    try {
-      localStorage.setItem(draftKey, JSON.stringify(next));
-    } catch {
-      // Không lưu được bài nháp thì em vẫn làm và nộp bình thường
-    }
-  }
-
+  const { answers, change } = useAnswers(questions.length, submitted, draftKey);
   const done = answers.filter((answer) => answer.trim()).length;
 
   return (

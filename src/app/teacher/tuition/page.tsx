@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import ActionForm from "@/components/action-form";
 import ClassNav from "@/components/class-nav";
+import ExcelButton from "@/components/excel-button";
 import Field, { inputClass } from "@/components/field";
 import PageShell from "@/components/page-shell";
 import { requireTeacherClass } from "@/lib/auth";
@@ -192,6 +193,8 @@ export default async function TuitionPage({
     </>
   );
 
+  // "2026-12" thành "12-2026", tên file không được có dấu /
+  const monthName = month.split("-").reverse().join("-");
   return (
     <PageShell
       role={role}
@@ -245,6 +248,48 @@ export default async function TuitionPage({
             </dl>
           )}
 
+          {!bySessions && price !== undefined && rows.length > 0 && (
+            <ExcelButton
+              fileName={`Học phí ${selected.name} tháng ${monthName}`}
+              sheets={[
+                {
+                  name: `Tháng ${monthName}`,
+                  rows: [
+                    [
+                      "Học sinh",
+                      "Số buổi tính tiền",
+                      "Vắng có phép",
+                      "Vắng không phép",
+                      "Giá mỗi buổi",
+                      "Phải thu",
+                      "Đã thu",
+                      "Còn thiếu",
+                    ],
+                    ...rows.map((row) => [
+                      row.name,
+                      row.charged,
+                      row.excused,
+                      row.absent,
+                      price,
+                      row.due,
+                      row.paid,
+                      Math.max(0, row.due - row.paid),
+                    ]),
+                    [
+                      "Tổng",
+                      null,
+                      null,
+                      null,
+                      null,
+                      totalDue,
+                      totalPaid,
+                      totalOwed,
+                    ],
+                  ],
+                },
+              ]}
+            />
+          )}
           {!bySessions && rows.length === 0 && (
             <p className="text-sm text-foreground/70">
               Lớp này chưa có học sinh nào.

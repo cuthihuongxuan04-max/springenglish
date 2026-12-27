@@ -87,3 +87,23 @@ export async function finishScriptPractice(
   revalidatePath("/student", "layout");
   return {};
 }
+
+// Em nộp bản sửa của bài viết đã được trả
+export async function reviseEssay(formData: FormData): Promise<FormState> {
+  const { supabase } = await requireArea("student");
+  const { error } = await supabase.rpc("revise_essay", {
+    p_assignment_id: String(formData.get("assignmentId") ?? ""),
+    p_content: String(formData.get("content") ?? ""),
+  });
+  if (error) {
+    return {
+      error: error.message.includes("NOT_REVISED")
+        ? "Bài chưa có gì thay đổi. Em sửa các chỗ cô đánh dấu rồi nộp nhé."
+        : error.message.includes("NOT_RETURNED")
+          ? "Em đã nộp bản sửa rồi, tải lại trang nhé."
+          : "Không nộp được bài, em thử lại nhé.",
+    };
+  }
+  revalidatePath("/student", "layout");
+  return { success: "Đã nộp bản sửa." };
+}

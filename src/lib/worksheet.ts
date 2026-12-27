@@ -19,6 +19,9 @@ export type Sheet = {
   inputs: SheetInput[];
   // Đề có nhiều bài nghe, bài đọc thì các bài nằm nối tiếp nhau trong blocks và inputs
   exercises?: ExerciseInfo[];
+  // Bài xem video YouTube điền từ (src/lib/video-gaps.ts): mỗi đoạn trong blocks là một câu
+  // trong video, lines là giờ của câu đó
+  video?: { id: string; lines: { start: number; end: number }[] };
 };
 export type ExerciseKind = "listening" | "reading";
 export type ExerciseInfo = {

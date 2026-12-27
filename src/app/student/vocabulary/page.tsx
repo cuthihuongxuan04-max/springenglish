@@ -1,10 +1,15 @@
 import Link from "next/link";
+import DueDate from "@/components/due-date";
 import OwnSetForm from "@/components/own-set-form";
 import PageShell from "@/components/page-shell";
 import { WordImages } from "@/components/word-images";
 import { requireStudentClass, studentClassPath } from "@/lib/auth";
 import { todayInVietnam } from "@/lib/dates";
-import type { VocabSetSummary } from "@/lib/vocab";
+import type {
+  ClassVocabSet,
+  VocabProgress,
+  VocabSetSummary,
+} from "@/lib/vocab";
 
 const noWords: never[] = [];
 
@@ -14,28 +19,37 @@ export default async function StudentVocabularyPage({
   const { supabase, userId, studentClass } = await requireStudentClass(
     (await searchParams).class,
   );
-  const [{ data: sets }, { data: ownSets }, { count: due }, { count: saved }] =
-    await Promise.all([
-      supabase
-        .from("vocab_sets")
-        .select("id, title, word_count")
-        .eq("class_id", studentClass.id)
-        .order("created_at", { ascending: false })
-        .overrideTypes<VocabSetSummary[], { merge: false }>(),
-      supabase
-        .from("student_word_sets")
-        .select("id, title, word_count")
-        .order("created_at", { ascending: false })
-        .overrideTypes<VocabSetSummary[], { merge: false }>(),
-      supabase
-        .from("word_cards")
-        .select("word", { count: "exact", head: true })
-        .lte("due_on", todayInVietnam()),
-      supabase
-        .from("word_cards")
-        .select("word", { count: "exact", head: true })
-        .eq("saved", true),
-    ]);
+  const [
+    { data: sets },
+    { data: ownSets },
+    { count: due },
+    { count: saved },
+    { data: progress },
+  ] = await Promise.all([
+    supabase
+      .from("vocab_sets")
+      .select("id, title, word_count, due_at")
+      .eq("class_id", studentClass.id)
+      .order("created_at", { ascending: false })
+      .overrideTypes<ClassVocabSet[], { merge: false }>(),
+    supabase
+      .from("student_word_sets")
+      .select("id, title, word_count")
+      .order("created_at", { ascending: false })
+      .overrideTypes<VocabSetSummary[], { merge: false }>(),
+    supabase
+      .from("word_cards")
+      .select("word", { count: "exact", head: true })
+      .lte("due_on", todayInVietnam()),
+    supabase
+      .from("word_cards")
+      .select("word", { count: "exact", head: true })
+      .eq("saved", true),
+    supabase.rpc("vocab_progress", { p_class_id: studentClass.id }),
+  ]);
+  const studied = new Map(
+    ((progress ?? []) as VocabProgress[]).map((row) => [row.set_id, row]),
+  );
   const query = `?class=${studentClass.id}`;
 
   return (
@@ -71,6 +85,7 @@ export default async function StudentVocabularyPage({
       <h2 className="mb-3 font-medium">Bộ từ của lớp</h2>
       <SetLinks
         sets={sets}
+        studied={studied}
         empty="Lớp chưa có bộ từ nào."
         hrefOf={(id) => `/student/vocabulary/${id}`}
       />
@@ -96,10 +111,12 @@ export default async function StudentVocabularyPage({
 
 function SetLinks({
   sets,
+  studied,
   empty,
   hrefOf,
 }: {
-  sets: VocabSetSummary[] | null;
+  sets: (VocabSetSummary & { due_at?: string | null })[] | null;
+  studied?: Map<string, VocabProgress>;
   empty: string;
   hrefOf: (id: string) => string;
 }) {
@@ -115,15 +132,20 @@ function SetLinks({
   }
   return (
     <ul className="grid gap-3 sm:grid-cols-2">
-      {sets.map(({ id, title, word_count }) => (
+      {sets.map(({ id, title, word_count, due_at }) => (
         <li key={id}>
           <Link
             href={hrefOf(id)}
             className="flex h-full items-center justify-between gap-3 rounded-2xl bg-background px-5 py-4 font-medium text-accent-dark hover:bg-accent/40"
           >
-            <span className="min-w-0 break-words">{title}</span>
-            <span className="shrink-0 text-sm font-normal">
-              {word_count} từ
+            <span className="min-w-0 break-words">
+              {title}
+              {due_at && <DueDate dueAt={due_at} />}
+            </span>
+            <span className="shrink-0 text-right text-sm font-normal">
+              {studied?.has(id)
+                ? `Đã học ${studied.get(id)!.studied}/${studied.get(id)!.total}`
+                : `${word_count} từ`}
             </span>
           </Link>
         </li>
