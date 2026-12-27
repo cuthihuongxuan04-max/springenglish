@@ -6,6 +6,7 @@ import IdeaNotes from "@/components/idea-notes";
 import QuestionCard from "@/components/question-card";
 import RedoList, { useFeedback } from "@/components/redo-list";
 import { CameraPreview, TakeVideo } from "@/components/take-video";
+import { useLeaveWarning } from "@/lib/leave-warning";
 import { openCamera, startRecording } from "@/lib/recorder";
 import { recordingMessage, saveTake } from "@/lib/save-take";
 import {
@@ -15,6 +16,7 @@ import {
   type Question,
 } from "@/lib/speaking";
 import { formatTime } from "@/lib/subtitles";
+import { findTakes, forgetTake, keepTake } from "@/lib/unsaved-takes";
 
 type Phase =
   | { name: "idle" }
@@ -57,7 +59,7 @@ function Elapsed() {
     const startedAt = performance.now();
     const timer = setInterval(
       () => setSeconds(Math.floor((performance.now() - startedAt) / 1000)),
-      200
+      200,
     );
     return () => clearInterval(timer);
   }, []);
@@ -69,16 +71,21 @@ function QuestionItem({
   question,
   pictureUrl,
   savedUrl,
+  unsavedTake,
   feedback,
   notes,
   locked,
   onBusy,
   save,
+  keep,
+  forget,
 }: {
   number: number;
   question: Question;
   pictureUrl?: string;
   savedUrl?: string;
+  // Bản quay lần trước chưa bấm lưu, còn giữ trên máy của em
+  unsavedTake?: Blob;
   feedback?: Feedback;
   // Ô nháp, hiện suốt lúc chuẩn bị và lúc quay
   notes: ReactNode;
@@ -86,6 +93,8 @@ function QuestionItem({
   locked: boolean;
   onBusy: (busy: boolean) => void;
   save: (take: Blob, url: string) => Promise<void>;
+  keep: (take: Blob) => void;
+  forget: () => void;
 }) {
   const stopRecorder = useRef<() => void>(null);
   // Link nghe thử của bản chưa lưu, bỏ đi thì phải giải phóng
@@ -97,12 +106,17 @@ function QuestionItem({
   const [error, setError] = useState<string>();
   const part = questionParts[question.part];
 
+  useLeaveWarning(
+    phase.name === "recording" || phase.name === "review",
+    "Video em vừa quay chưa được lưu. Em vẫn muốn thoát?",
+  );
+
   useEffect(
     () => () => {
       step.current++;
       stopRecorder.current?.();
     },
-    []
+    [],
   );
 
   function leaveStep() {
@@ -113,6 +127,12 @@ function QuestionItem({
     unsavedUrl.current = null;
     setError(undefined);
     return step.current;
+  }
+
+  function review(take: Blob) {
+    const url = URL.createObjectURL(take);
+    unsavedUrl.current = url;
+    setPhase({ name: "review", take, url });
   }
 
   function reset() {
@@ -156,9 +176,8 @@ function QuestionItem({
       const take = await recording.finished;
       if (step.current !== mine) return;
       stopRecorder.current = null;
-      const url = URL.createObjectURL(take);
-      unsavedUrl.current = url;
-      setPhase({ name: "review", take, url });
+      keep(take);
+      review(take);
       onBusy(false);
     } catch (problem) {
       if (step.current === mine) fail(problem);
@@ -201,7 +220,8 @@ function QuestionItem({
           <p className="text-sm text-foreground/70">
             {part.prepSeconds > 0 &&
               `Em có thể chuẩn bị ${formatDuration(part.prepSeconds)} trước khi nói. `}
-            Quay video thấy rõ mặt, nhìn vào camera. Em chỉ liếc ý trong ô nháp, không đọc cả bài viết sẵn.
+            Quay video thấy rõ mặt, nhìn vào camera. Em chỉ liếc ý trong ô nháp,
+            không đọc cả bài viết sẵn.
           </p>
           {savedUrl !== undefined && (
             <div>
@@ -220,7 +240,9 @@ function QuestionItem({
           <span className="text-accent-dark">Thời gian chuẩn bị</span>
         )}
         {phase.name === "recording" && (
-          <span className="text-red-600">● Đang quay, em nhìn camera và nói đi</span>
+          <span className="text-red-600">
+            ● Đang quay, em nhìn camera và nói đi
+          </span>
         )}
         {phase.name === "review" && "Xem lại bài nói của em (chưa lưu):"}
       </p>
@@ -242,6 +264,15 @@ function QuestionItem({
       )}
 
       <div className="flex flex-wrap gap-2">
+        {phase.name === "idle" && unsavedTake && (
+          <button
+            type="button"
+            onClick={() => review(unsavedTake)}
+            className={primary}
+          >
+            Có video chưa lưu, xem lại
+          </button>
+        )}
         {phase.name === "idle" && part.prepSeconds > 0 && (
           <button
             type="button"
@@ -259,7 +290,7 @@ function QuestionItem({
             onClick={record}
             className={
               phase.name === "idle" &&
-              (part.prepSeconds > 0 || savedUrl !== undefined) &&
+              (part.prepSeconds > 0 || savedUrl !== undefined || unsavedTake) &&
               !feedback?.redo
                 ? secondary
                 : primary
@@ -305,7 +336,10 @@ function QuestionItem({
           <button
             type="button"
             disabled={saving}
-            onClick={reset}
+            onClick={() => {
+              if (phase.name === "review") forget();
+              reset();
+            }}
             className="px-3 py-3 text-sm font-medium text-foreground/70 disabled:opacity-60"
           >
             {phase.name === "review" ? "Bỏ bản này" : "Dừng"}
@@ -343,6 +377,26 @@ export default function QuestionPractice({
   const [saved, setSaved] = useState(savedUrls);
   const { feedback, redo, redoDue, markRetaken } = useFeedback(savedFeedback);
   const [busyIndex, setBusyIndex] = useState<number | null>(null);
+  const [unsaved, setUnsaved] = useState<Record<number, Blob>>({});
+
+  useEffect(() => {
+    let left = false;
+    findTakes(folder, questions.length).then((takes) => {
+      if (!left) setUnsaved((before) => ({ ...takes, ...before }));
+    });
+    return () => {
+      left = true;
+    };
+  }, [folder, questions.length]);
+
+  function forget(index: number) {
+    forgetTake(folder, index);
+    setUnsaved((before) => {
+      const next = { ...before };
+      delete next[index];
+      return next;
+    });
+  }
 
   return (
     <div className="flex flex-col gap-3">
@@ -358,6 +412,7 @@ export default function QuestionPractice({
             question={question}
             pictureUrl={question.image && pictureUrls[question.image]}
             savedUrl={saved[index]}
+            unsavedTake={unsaved[index]}
             feedback={feedback[index]}
             notes={
               <IdeaNotes
@@ -373,7 +428,13 @@ export default function QuestionPractice({
               await saveTake(lessonId, folder, index, take);
               setSaved((before) => ({ ...before, [index]: url }));
               markRetaken(index);
+              forget(index);
             }}
+            keep={(take) => {
+              keepTake(folder, index, take);
+              setUnsaved((before) => ({ ...before, [index]: take }));
+            }}
+            forget={() => forget(index)}
           />
         ))}
       </ol>

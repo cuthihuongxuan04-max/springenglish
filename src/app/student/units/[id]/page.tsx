@@ -23,7 +23,7 @@ export default async function StudentUnitExercisePage({
   searchParams,
 }: PageProps<"/student/units/[id]">) {
   const { id } = await params;
-  const { supabase, studentClass } = await requireStudentClass(
+  const { supabase, studentClass, userId } = await requireStudentClass(
     (await searchParams).class,
     "units",
   );
@@ -56,7 +56,10 @@ export default async function StudentUnitExercisePage({
       back={listPath}
       studentClass={studentClass}
     >
-      <UnitPractice exercise={exercise} />
+      <UnitPractice
+        exercise={exercise}
+        draftKey={`unit:${userId}:${exercise.id}`}
+      />
       <Link
         href={listPath}
         className="mt-6 inline-block text-sm font-medium text-accent-dark"

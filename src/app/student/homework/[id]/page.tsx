@@ -395,6 +395,12 @@ export default async function StudentAssignmentPage({
                 }
           }
           replaces={submission?.files}
+          // Bài làm ngay trên đề đã tự giữ bài dở
+          draftKey={
+            sheet
+              ? undefined
+              : `answers:${userId}:${assignment.id}:${submission?.submitted_at ?? "new"}`
+          }
           confirmMessage={
             autoGraded
               ? "Nộp xong web chấm ngay và em không sửa được nữa. Em đã kiểm tra kỹ và muốn nộp bài?"

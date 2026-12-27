@@ -1,13 +1,45 @@
 "use client";
 
-import { useState, useTransition, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import type { FormState } from "@/components/single-field-form";
+import { clearDraft, readDraft, saveDraft } from "@/lib/draft";
 import type { StoredFile } from "@/lib/homework";
 import { removeFiles, uploadFiles, UploadError } from "@/lib/upload-homework";
+
+// Các ô chữ học sinh gõ được
+const typed = (form: HTMLFormElement) => [
+  ...form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+    "textarea[name], input[name]:not([type])",
+  ),
+];
+
+// Mở bài đang chờ chấm kế tiếp, tới cuối thì quay lại từ đầu. Trả về false nếu đã hết.
+function openNextWaiting(form: HTMLFormElement) {
+  const current = form.closest("details[data-waiting]");
+  const waiting = [
+    ...document.querySelectorAll<HTMLDetailsElement>("details[data-waiting]"),
+  ];
+  const at = waiting.findIndex((item) => item === current);
+  const next = waiting[at + 1] ?? (at > 0 ? waiting[0] : undefined);
+  if (!next) return false;
+  next.open = true;
+  next.scrollIntoView({ block: "start", behavior: "smooth" });
+  next.querySelector("summary")?.focus({ preventScroll: true });
+  return true;
+}
 
 // Form gửi tới Server Action. Khác với <form action>, nội dung đã gõ được giữ lại nếu có lỗi.
 // Có `upload` thì file được tải thẳng lên kho Supabase trước (Vercel giới hạn dung lượng gửi),
 // vào thư mục <classId trong form>/<upload.folder>.
+// Có `draftKey` thì chữ đang gõ được giữ trên máy, lỡ thoát trang mở lại vẫn còn.
+// `openNext`: lưu xong thì mở bài chờ chấm kế tiếp trong danh sách.
 export default function ActionForm({
   action,
   buttonLabel,
@@ -16,6 +48,8 @@ export default function ActionForm({
   resetOnSuccess = false,
   confirmMessage,
   quiet = false,
+  draftKey,
+  openNext = false,
   children,
 }: {
   action: (formData: FormData) => Promise<FormState>;
@@ -25,10 +59,23 @@ export default function ActionForm({
   resetOnSuccess?: boolean;
   confirmMessage?: string;
   quiet?: boolean;
+  draftKey?: string;
+  openNext?: boolean;
   children: ReactNode;
 }) {
   const [state, setState] = useState<FormState>({});
   const [pending, startTransition] = useTransition();
+  const ref = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    if (!draftKey) return;
+    const draft = readDraft(draftKey);
+    const fields = typed(ref.current!);
+    if (!Array.isArray(draft) || draft.length !== fields.length) return;
+    fields.forEach((field, index) => {
+      field.value = String(draft[index]);
+    });
+  }, [draftKey]);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -64,10 +111,16 @@ export default function ActionForm({
           formData.set("files", JSON.stringify(uploaded));
         }
         const result = await action(formData);
-        setState(result);
+        const more = !result.error && openNext && openNextWaiting(form);
+        setState(
+          result.success && openNext && !more
+            ? { success: `${result.success} Không còn bài nào chờ chấm.` }
+            : result,
+        );
         if (result.error) {
           await removeFiles(uploaded);
         } else {
+          if (draftKey) clearDraft(draftKey);
           if (uploaded.length > 0) {
             await removeFiles(replaces);
             // Bấm lưu lần nữa thì không tải lại file vừa gửi
@@ -92,7 +145,18 @@ export default function ActionForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+    <form
+      ref={ref}
+      onSubmit={handleSubmit}
+      onChange={(event) =>
+        draftKey &&
+        saveDraft(
+          draftKey,
+          typed(event.currentTarget).map((field) => field.value),
+        )
+      }
+      className="flex flex-col gap-4"
+    >
       {children}
       {upload && (
         <label className="flex flex-col gap-1 text-sm font-medium text-foreground/80">

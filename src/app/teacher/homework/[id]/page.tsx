@@ -14,6 +14,7 @@ import ReviewDueForm from "@/components/review-due-form";
 import WorksheetField from "@/components/worksheet-field";
 import WorksheetReview from "@/components/worksheet-review";
 import WorkTabs from "@/components/work-tabs";
+import WorkPhotos from "@/components/work-photos";
 import WorkTools from "@/components/work-tools";
 import { formatAnswerKey, type Question } from "@/lib/answer-key";
 import { requireArea } from "@/lib/auth";
@@ -246,7 +247,10 @@ export default async function TeacherAssignmentPage({
                     className="rounded-2xl border border-accent-dark/20 px-4 py-3"
                   >
                     {submission ? (
-                      <details>
+                      <details
+                        data-waiting={!submission.graded_at || undefined}
+                        className="scroll-mt-24"
+                      >
                         <summary className="cursor-pointer">{heading}</summary>
                         <div className="mt-3 flex flex-col gap-3">
                           {submission.content && (
@@ -291,27 +295,38 @@ export default async function TeacherAssignmentPage({
                                 label={ai ? "AI chấm lại" : "AI chấm thử"}
                               />
                             )}
-                          <ActionForm
-                            action={gradeSubmission}
-                            buttonLabel={
-                              submission.graded_at ? "Sửa điểm" : "Lưu điểm"
-                            }
-                          >
-                            <input
-                              type="hidden"
-                              name="submissionId"
-                              value={submission.id}
+                          <div className="flex flex-col gap-4 md:flex-row md:items-start">
+                            <WorkPhotos
+                              files={submission.files}
+                              links={links}
                             />
-                            <GradeFields
-                              key={
-                                submission.graded_at ?? ai?.created_at ?? "new"
-                              }
-                              savedScore={draft?.score ?? submission.score}
-                              savedFeedback={
-                                draft?.feedback ?? submission.feedback
-                              }
-                            />
-                          </ActionForm>
+                            <div className="min-w-0 flex-1 md:sticky md:top-4">
+                              <ActionForm
+                                action={gradeSubmission}
+                                openNext={!submission.graded_at}
+                                buttonLabel={
+                                  submission.graded_at ? "Sửa điểm" : "Lưu điểm"
+                                }
+                              >
+                                <input
+                                  type="hidden"
+                                  name="submissionId"
+                                  value={submission.id}
+                                />
+                                <GradeFields
+                                  key={
+                                    submission.graded_at ??
+                                    ai?.created_at ??
+                                    "new"
+                                  }
+                                  savedScore={draft?.score ?? submission.score}
+                                  savedFeedback={
+                                    draft?.feedback ?? submission.feedback
+                                  }
+                                />
+                              </ActionForm>
+                            </div>
+                          </div>
                         </div>
                       </details>
                     ) : (
@@ -487,6 +502,7 @@ export default async function TeacherAssignmentPage({
                 <WorkTools
                   kind="homework"
                   id={assignment.id}
+                  classId={assignment.class_id}
                   title={assignment.title}
                   done={assignment.submissions.length}
                   listHref={`/teacher/homework?class=${assignment.class_id}&stage=${assignment.stage}`}

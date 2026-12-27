@@ -123,6 +123,7 @@ export default async function TeacherLessonsPage({
               <WorkTools
                 kind="lesson"
                 id={lesson.id}
+                classId={classRow.id}
                 title={lesson.title}
                 done={spokenCount(lesson)}
                 editHref={`/teacher/lessons/${lesson.id}?edit=1`}

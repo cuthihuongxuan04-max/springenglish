@@ -6,6 +6,7 @@ import Field, { inputClass } from "@/components/field";
 import GradeSelect from "@/components/grade-select";
 import PageShell from "@/components/page-shell";
 import SingleFieldForm from "@/components/single-field-form";
+import StorageUsage, { loadStorageUsed } from "@/components/storage-usage";
 import WorkCard from "@/components/work-card";
 import { requireArea } from "@/lib/auth";
 import { formatDateTime } from "@/lib/homework";
@@ -59,10 +60,16 @@ export default async function TeacherPage() {
     ]);
   // Không chờ ở đây: danh sách lớp hiện ngay, số bài chờ chấm hiện sau
   const waiting = loadWaiting(supabase);
+  const used = role === "teacher" ? loadStorageUsed(supabase) : null;
   const deleted = deletedData as DeletedClass[] | null;
 
   return (
     <PageShell role={role} title="Lớp của tôi" subtitle={displayName}>
+      {used && (
+        <Suspense>
+          <StorageUsage used={used} place="top" />
+        </Suspense>
+      )}
       <div className="flex flex-col gap-3">
         {error && (
           <p className="text-sm text-red-600">
@@ -163,6 +170,11 @@ export default async function TeacherPage() {
             ))}
           </ul>
         </details>
+      )}
+      {used && (
+        <Suspense>
+          <StorageUsage used={used} place="bottom" />
+        </Suspense>
       )}
     </PageShell>
   );

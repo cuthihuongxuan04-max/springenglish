@@ -1,7 +1,6 @@
-import { createAdminClient } from "@/lib/supabase/admin";
-import { sendMail } from "@/lib/email";
 import { formatDateTime, stageLabels } from "@/lib/homework";
 import { shortName } from "@/lib/progress";
+import { mailStudents } from "@/lib/student-mail";
 
 export type Warning = {
   assignment_id: string;
@@ -18,9 +17,6 @@ export type Warning = {
   email: string | null;
   full_name: string | null;
 };
-
-// Số thư gửi cùng lúc
-const PARALLEL = 5;
 
 // Các cảnh báo của một học sinh trong một lớp được gộp vào một thư
 export function warningEmail(warnings: Warning[], siteUrl: string | null) {
@@ -80,58 +76,22 @@ export function warningEmail(warnings: Warning[], siteUrl: string | null) {
 }
 
 // Tìm và gửi các cảnh báo chưa gửi. Có only thì chỉ xét đúng bài của học sinh đó.
-export async function sendHomeworkWarnings(only?: {
+export function sendHomeworkWarnings(only?: {
   assignmentId: string;
   studentId: string;
-}): Promise<{ sent: number; failed: number } | "off"> {
-  const user = process.env.GMAIL_USER;
-  const password = process.env.GMAIL_APP_PASSWORD?.replace(/\s/g, "");
-  const supabase = createAdminClient();
-  // Chưa gửi được thư thì cũng chưa đếm lần cảnh báo
-  if (!user || !password || !supabase) return "off";
-
-  const { data, error } = await supabase.rpc("collect_homework_warnings", {
-    p_assignment_id: only?.assignmentId ?? null,
-    p_student_id: only?.studentId ?? null,
+}) {
+  return mailStudents<Warning>({
+    name: "cảnh báo BTVN",
+    collect: (supabase) =>
+      supabase.rpc("collect_homework_warnings", {
+        p_assignment_id: only?.assignmentId ?? null,
+        p_student_id: only?.studentId ?? null,
+      }),
+    write: warningEmail,
+    mark: (supabase, studentId, warnings) =>
+      supabase.rpc("mark_homework_warnings_sent", {
+        p_student_id: studentId,
+        p_assignment_ids: warnings.map((item) => item.assignment_id),
+      }),
   });
-  if (error) throw new Error(error.message);
-
-  const domain = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-  const groups = [
-    ...Map.groupBy(
-      data as Warning[],
-      (item) => `${item.class_id}/${item.student_id}`
-    ).values(),
-  ];
-  let sent = 0;
-  for (let i = 0; i < groups.length; i += PARALLEL) {
-    const results = await Promise.allSettled(
-      groups.slice(i, i + PARALLEL).map(async (warnings) => {
-        const { email, student_id: studentId } = warnings[0];
-        if (!email || !/^[^\s<>@]+@[^\s<>@]+$/.test(email)) {
-          throw new Error("Học sinh chưa có email hợp lệ");
-        }
-        await sendMail(
-          {
-            to: [email],
-            ...warningEmail(warnings, domain ? `https://${domain}` : null),
-          },
-          { user, password }
-        );
-        const { error: markError } = await supabase.rpc(
-          "mark_homework_warnings_sent",
-          {
-            p_student_id: studentId,
-            p_assignment_ids: warnings.map((item) => item.assignment_id),
-          }
-        );
-        if (markError) throw new Error(markError.message);
-      })
-    );
-    for (const result of results) {
-      if (result.status === "fulfilled") sent++;
-      else console.error("Không gửi được cảnh báo BTVN:", result.reason);
-    }
-  }
-  return { sent, failed: groups.length - sent };
 }

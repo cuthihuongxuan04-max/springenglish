@@ -44,16 +44,20 @@ export function QuestionInput({
   question,
   value,
   correct,
+  savedSounds,
   onChange,
+  onSounds,
 }: {
   kind: Kind;
   question: UnitQuestion;
   value: UnitAnswer;
   correct?: UnitKey;
+  savedSounds?: string[];
   onChange: (value: UnitAnswer) => void;
+  onSounds?: (sounds: string[]) => void;
 }) {
   // Âm IPA em chọn cho từng từ ở bài phát âm
-  const [sounds, setSounds] = useState<string[]>([]);
+  const [sounds, setSounds] = useState<string[]>(savedSounds ?? []);
   const { format } = kinds[kind];
 
   if (kind === "sound") {
@@ -64,7 +68,10 @@ export function QuestionInput({
         sounds={sounds}
         correct={correct}
         onAnswer={onChange}
-        onSounds={setSounds}
+        onSounds={(next) => {
+          setSounds(next);
+          onSounds?.(next);
+        }}
       />
     );
   }

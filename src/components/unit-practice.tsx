@@ -11,6 +11,7 @@ import {
   QuestionInput,
   Verdict,
 } from "@/components/unit-question";
+import { clearDraft, readDraft, saveDraft } from "@/lib/draft";
 import {
   formatDuration,
   formatUnitScore,
@@ -22,9 +23,19 @@ import {
   type UnitQuestion,
 } from "@/lib/units";
 
+// Bài đang làm dở. Giáo viên đã sửa đề thì bản dở không còn khớp, phải bỏ.
+type Draft = { questions: string; answers: UnitAnswer[]; sounds: string[][] };
+
+function findDraft(key: string, questions: UnitQuestion[]): Draft | null {
+  const draft = readDraft(key) as Draft | null;
+  return draft?.questions === JSON.stringify(questions) ? draft : null;
+}
+
 export default function UnitPractice({
   exercise,
+  draftKey,
 }: {
+  draftKey: string;
   exercise: {
     id: string;
     kind: Kind;
@@ -39,6 +50,9 @@ export default function UnitPractice({
 
   const top = useRef<HTMLDivElement>(null);
   const [answers, setAnswers] = useState(empty);
+  // Âm IPA em đã chọn ở bài phát âm
+  const [sounds, setSounds] = useState<string[][]>([]);
+  const [hasDraft, setHasDraft] = useState(false);
   // Mỗi lượt làm lại thì các câu được vẽ mới, xóa hết những gì em đã chọn
   const [attempt, setAttempt] = useState(0);
   const [marks, setMarks] = useState<UnitMarks>();
@@ -47,8 +61,24 @@ export default function UnitPractice({
   const [error, setError] = useState<string>();
   const [pending, startTransition] = useTransition();
 
+  useEffect(() => {
+    // Máy chủ không đọc được bài dở nên phải xem sau khi trang đã mở
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setHasDraft(findDraft(draftKey, questions) !== null);
+  }, [draftKey, questions]);
+
+  function change(nextAnswers: UnitAnswer[], nextSounds = sounds) {
+    setAnswers(nextAnswers);
+    setSounds(nextSounds);
+    saveDraft(draftKey, {
+      questions: JSON.stringify(questions),
+      answers: nextAnswers,
+      sounds: nextSounds,
+    } satisfies Draft);
+  }
+
   function answer(index: number, value: UnitAnswer) {
-    setAnswers((old) => old.map((item, i) => (i === index ? value : item)));
+    change(answers.map((item, i) => (i === index ? value : item)));
   }
 
   function submit() {
@@ -67,6 +97,7 @@ export default function UnitPractice({
           setError(result.error);
           return;
         }
+        clearDraft(draftKey);
         setMarks(result.marks);
         top.current?.scrollIntoView({ block: "center" });
       } catch {
@@ -84,7 +115,9 @@ export default function UnitPractice({
           setError(result.error);
           return;
         }
-        setAnswers(empty());
+        const draft = findDraft(draftKey, questions);
+        setAnswers(draft?.answers ?? empty());
+        setSounds(draft?.sounds ?? []);
         setAttempt((old) => old + 1);
         setMarks(undefined);
         setStartedAt(Date.now() - result.seconds * 1000);
@@ -109,13 +142,18 @@ export default function UnitPractice({
           Đồng hồ chạy từ lúc em bấm bắt đầu đến khi nộp bài. Lần làm đầu tiên
           được tính vào bảng xếp hạng.
         </p>
+        {hasDraft && (
+          <p className="text-sm font-medium text-accent-dark">
+            Các câu em làm dở lần trước vẫn còn.
+          </p>
+        )}
         <button
           type="button"
           onClick={start}
           disabled={pending}
           className="rounded-full bg-accent-dark px-8 py-3 font-medium text-white disabled:opacity-60"
         >
-          {pending ? "Đang mở..." : "Bắt đầu"}
+          {pending ? "Đang mở..." : hasDraft ? "Làm tiếp" : "Bắt đầu"}
         </button>
         {problem}
       </div>
@@ -157,7 +195,7 @@ export default function UnitPractice({
           choices={choices}
           answers={answers as string[]}
           marks={marks}
-          onAnswer={(next) => setAnswers(next)}
+          onAnswer={(next) => change(next)}
           hint="Bấm một từ, rồi bấm nghĩa của từ đó."
         />
       ) : format === "collocation" ? (
@@ -166,7 +204,7 @@ export default function UnitPractice({
           choices={choices}
           answers={answers as string[]}
           marks={marks}
-          onAnswer={(next) => setAnswers(next)}
+          onAnswer={(next) => change(next)}
         />
       ) : (
         <ol className="flex flex-col gap-3">
@@ -182,6 +220,15 @@ export default function UnitPractice({
                 value={answers[index]}
                 correct={marks?.key[index]}
                 onChange={(value) => answer(index, value)}
+                savedSounds={sounds[index]}
+                onSounds={(next) =>
+                  change(
+                    answers,
+                    questions.map((_, i) =>
+                      i === index ? next : (sounds[i] ?? []),
+                    ),
+                  )
+                }
               />
               {marks && (
                 <Verdict

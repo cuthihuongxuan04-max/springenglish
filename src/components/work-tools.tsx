@@ -6,6 +6,7 @@ import { useState, useTransition } from "react";
 import { deleteAssignment } from "@/app/teacher/homework/actions";
 import { deleteLesson } from "@/app/teacher/lessons/actions";
 import { deleteUnitExercise } from "@/app/teacher/units/actions";
+import ShareWork from "@/components/share-work";
 
 const remove = {
   homework: deleteAssignment,
@@ -13,12 +14,13 @@ const remove = {
   unit: (id: string) => deleteUnitExercise(id),
 };
 
-// Nút Sửa và Xóa của một bài. done là số em đã làm bài, để giáo viên biết sẽ mất những gì.
+// Nút Sửa, Giao cho lớp khác và Xóa của một bài. done là số em đã làm bài, để giáo viên biết sẽ mất những gì.
 export default function WorkTools({
   kind,
   id,
   title,
   done,
+  classId,
   editHref,
   listHref,
 }: {
@@ -26,6 +28,8 @@ export default function WorkTools({
   id: string;
   title: string;
   done: number;
+  // Lớp của bài này. Có thì giao lại được cho lớp khác.
+  classId?: string;
   // Có ở danh sách bài
   editHref?: string;
   // Có ở trang của bài: xóa xong thì về danh sách
@@ -34,6 +38,7 @@ export default function WorkTools({
   const router = useRouter();
   const [error, setError] = useState<string>();
   const [pending, startTransition] = useTransition();
+  const [sharing, setSharing] = useState(false);
 
   function handleDelete() {
     const lost =
@@ -68,6 +73,16 @@ export default function WorkTools({
           Sửa
         </Link>
       )}
+      {classId && (
+        <button
+          type="button"
+          aria-expanded={sharing}
+          onClick={() => setSharing(!sharing)}
+          className="rounded-full border border-accent-dark/30 px-4 py-2 font-medium text-accent-dark hover:bg-accent-dark/5"
+        >
+          Giao cho lớp khác
+        </button>
+      )}
       <button
         type="button"
         onClick={handleDelete}
@@ -81,6 +96,11 @@ export default function WorkTools({
         <p role="alert" className="text-red-600">
           {error}
         </p>
+      )}
+      {sharing && classId && kind !== "unit" && (
+        <div className="w-full rounded-xl bg-background px-4 py-3">
+          <ShareWork kind={kind} id={id} classId={classId} />
+        </div>
       )}
     </div>
   );

@@ -28,6 +28,7 @@ import {
   ratingLabels,
   RECORDINGS_BUCKET,
   signPaths,
+  waitingSpeakers,
   type Feedback,
   type LessonContent,
   type Recording,
@@ -58,17 +59,23 @@ function AnswerForm({
   studentId,
   canSend,
   redoDue,
+  waiting,
   children,
 }: {
   lessonId: string;
   studentId: string;
   canSend: boolean;
   redoDue: string | null;
+  waiting: boolean;
   children: ReactNode;
 }) {
   if (!canSend) return children;
   return (
-    <ActionForm action={saveSpeakingComments} buttonLabel="Gửi nhận xét">
+    <ActionForm
+      action={saveSpeakingComments}
+      buttonLabel="Gửi nhận xét"
+      openNext={waiting}
+    >
       <input type="hidden" name="lessonId" value={lessonId} />
       <input type="hidden" name="studentId" value={studentId} />
       <div className="group">
@@ -182,6 +189,7 @@ export default async function TeacherLessonPage({
     signPaths(supabase, HOMEWORK_BUCKET, picturePaths(lesson)),
   ]);
 
+  const waiting = new Set(waitingSpeakers(lesson));
   const spoken = new Set(lesson.recordings.map((item) => item.student_id));
   // Học sinh đã nói xếp trước
   const sortedMembers = members?.toSorted(
@@ -260,7 +268,13 @@ export default async function TeacherLessonPage({
                         <p className="text-sm text-foreground/70">Chưa luyện</p>
                       </>
                     ) : (
-                      <details open={member.student_id === openStudent}>
+                      <details
+                        open={member.student_id === openStudent}
+                        data-waiting={
+                          waiting.has(member.student_id) || undefined
+                        }
+                        className="scroll-mt-24"
+                      >
                         <summary className="cursor-pointer break-words font-medium">
                           {name}
                           <span className="block text-sm font-normal text-accent-dark">
@@ -276,6 +290,7 @@ export default async function TeacherLessonPage({
                           studentId={member.student_id}
                           canSend={own.length > 0}
                           redoDue={nextRedoDue(feedback)}
+                          waiting={waiting.has(member.student_id)}
                         >
                           <ol className="mt-3 flex flex-col gap-6">
                             {answered.map(({ place, recording, notes }) => (
@@ -376,6 +391,7 @@ export default async function TeacherLessonPage({
               <WorkTools
                 kind="lesson"
                 id={lesson.id}
+                classId={lesson.class_id}
                 title={lesson.title}
                 done={spoken.size}
                 listHref={`/teacher/lessons?class=${lesson.class_id}&type=${lessonType(lesson)}`}

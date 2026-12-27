@@ -105,6 +105,9 @@ export function parseFiles(value: FormDataEntryValue | null): unknown {
 export const isAudio = ({ path }: Pick<StoredFile, "path">) =>
   /\.(mp3|m4a|aac|wav)$/i.test(path);
 
+export const isImage = ({ path }: Pick<StoredFile, "path">) =>
+  /\.(jpe?g|png|webp)$/i.test(path);
+
 // Kho file là riêng tư nên mỗi lần mở trang phải tạo link tạm (3 giờ, đủ làm một bài nghe)
 export async function linkFiles(
   supabase: SupabaseClient,
@@ -124,7 +127,7 @@ export async function linkFiles(
   for (const { path, name } of files) {
     const url = urls.get(path) ?? null;
     // Ảnh, audio thì mở ngay, file Word/PDF thì tải về đúng tên gốc
-    const opens = /\.(jpe?g|png|webp)$/i.test(path) || isAudio({ path });
+    const opens = isImage({ path }) || isAudio({ path });
     linked.set(path, {
       name,
       url: url && !opens ? `${url}&download=${encodeURIComponent(name)}` : url,

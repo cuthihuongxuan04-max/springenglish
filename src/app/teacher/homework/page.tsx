@@ -194,6 +194,7 @@ export default async function TeacherHomeworkPage({
                 <WorkTools
                   kind="homework"
                   id={item.id}
+                  classId={classRow.id}
                   title={item.title}
                   done={item.submissions.length}
                   editHref={`/teacher/homework/${item.id}?edit=1`}

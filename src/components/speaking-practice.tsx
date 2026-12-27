@@ -6,10 +6,12 @@ import LessonVideo from "@/components/lesson-video";
 import RedoList, { useFeedback } from "@/components/redo-list";
 import { CameraPreview, TakeVideo } from "@/components/take-video";
 import type { PlayerHandle } from "@/components/youtube-player";
+import { useLeaveWarning } from "@/lib/leave-warning";
 import { openCamera, startRecording } from "@/lib/recorder";
 import { recordingMessage, saveTake } from "@/lib/save-take";
 import type { Feedback, VideoSource } from "@/lib/speaking";
 import { formatTime, type Sentence } from "@/lib/subtitles";
+import { findTakes, forgetTake, keepTake } from "@/lib/unsaved-takes";
 
 type Phase =
   | { name: "listening" }
@@ -52,6 +54,8 @@ export default function SpeakingPractice({
   const [saved, setSaved] = useState(savedUrls);
   const { feedback, redo, redoDue, markRetaken } = useFeedback(savedFeedback);
   const [saving, setSaving] = useState(false);
+  // Bản đã quay mà chưa bấm lưu, còn giữ trên máy của em
+  const [unsaved, setUnsaved] = useState<Record<number, Blob>>({});
   const [error, setError] = useState<string>();
 
   const savedCount = Object.keys(saved).length;
@@ -64,12 +68,27 @@ export default function SpeakingPractice({
       ? index + 1
       : undefined;
 
+  useLeaveWarning(
+    phase.name === "recording" || phase.name === "review",
+    "Video em vừa quay chưa được lưu. Em vẫn muốn thoát?",
+  );
+
+  useEffect(() => {
+    let left = false;
+    findTakes(folder, sentences.length).then((takes) => {
+      if (!left) setUnsaved((before) => ({ ...takes, ...before }));
+    });
+    return () => {
+      left = true;
+    };
+  }, [folder, sentences.length]);
+
   useEffect(
     () => () => {
       step.current++;
       stopRecorder.current?.();
     },
-    []
+    [],
   );
 
   function leaveStep() {
@@ -109,8 +128,27 @@ export default function SpeakingPractice({
   function playModel(next: number) {
     const mine = step.current;
     setPhase({ name: "model", index: next });
-    player.current?.playRange(sentences[next].start, sentences[next].end, () => {
-      if (step.current === mine) record(next);
+    player.current?.playRange(
+      sentences[next].start,
+      sentences[next].end,
+      () => {
+        if (step.current === mine) record(next);
+      },
+    );
+  }
+
+  function review(next: number, take: Blob) {
+    const url = URL.createObjectURL(take);
+    unsavedUrl.current = url;
+    setPhase({ name: "review", index: next, take, url });
+  }
+
+  function forget(place: number) {
+    forgetTake(folder, place);
+    setUnsaved((before) => {
+      const next = { ...before };
+      delete next[place];
+      return next;
     });
   }
 
@@ -129,9 +167,9 @@ export default function SpeakingPractice({
       const take = await recording.finished;
       if (step.current !== mine) return;
       stopRecorder.current = null;
-      const url = URL.createObjectURL(take);
-      unsavedUrl.current = url;
-      setPhase({ name: "review", index: next, take, url });
+      keepTake(folder, next, take);
+      setUnsaved((before) => ({ ...before, [next]: take }));
+      review(next, take);
     } catch (problem) {
       if (step.current !== mine) return;
       setPhase({ name: "listening" });
@@ -146,6 +184,7 @@ export default function SpeakingPractice({
     try {
       await saveTake(lessonId, folder, phase.index, phase.take);
       unsavedUrl.current = null;
+      forget(phase.index);
       setSaved((before) => ({ ...before, [phase.index]: phase.url }));
       markRetaken(phase.index);
       step.current++;
@@ -198,8 +237,8 @@ export default function SpeakingPractice({
               {redo.length > 0
                 ? `Quay lại câu ${redo[0] + 1}`
                 : savedCount > 0 && firstUnsaved > 0
-                ? `Nói tiếp từ câu ${firstUnsaved + 1}`
-                : "Bắt đầu nói và quay video"}
+                  ? `Nói tiếp từ câu ${firstUnsaved + 1}`
+                  : "Bắt đầu nói và quay video"}
             </button>
           </div>
         )}
@@ -209,7 +248,11 @@ export default function SpeakingPractice({
             <p className="font-medium text-accent-dark">
               Em đã tới câu cuối. Đã lưu {savedCount}/{sentences.length} câu.
             </p>
-            <button type="button" onClick={backToListening} className={secondary}>
+            <button
+              type="button"
+              onClick={backToListening}
+              className={secondary}
+            >
               Nghe lại video
             </button>
           </div>
@@ -240,7 +283,10 @@ export default function SpeakingPractice({
               <CameraPreview stream={phase.stream} />
             )}
             {phase.name === "review" && (
-              <TakeVideo src={phase.url} label={`Video chưa lưu câu ${index + 1}`} />
+              <TakeVideo
+                src={phase.url}
+                label={`Video chưa lưu câu ${index + 1}`}
+              />
             )}
             <div className="flex flex-wrap gap-2">
               {phase.name === "model" && (
@@ -262,7 +308,11 @@ export default function SpeakingPractice({
                 </>
               )}
               {phase.name === "recording" && (
-                <button type="button" onClick={() => stopRecorder.current?.()} className={primary}>
+                <button
+                  type="button"
+                  onClick={() => stopRecorder.current?.()}
+                  className={primary}
+                >
                   Nói xong
                 </button>
               )}
@@ -278,7 +328,9 @@ export default function SpeakingPractice({
                       ? "Đang lưu..."
                       : following !== undefined
                         ? "Lưu, sang câu tiếp"
-                        : redo.length > 0 ? "Lưu câu này" : "Lưu câu cuối"}
+                        : redo.length > 0
+                          ? "Lưu câu này"
+                          : "Lưu câu cuối"}
                   </button>
                   <button
                     type="button"
@@ -303,10 +355,13 @@ export default function SpeakingPractice({
               <button
                 type="button"
                 disabled={saving}
-                onClick={backToListening}
+                onClick={() => {
+                  if (phase.name === "review") forget(index);
+                  backToListening();
+                }}
                 className="px-3 py-3 text-sm font-medium text-foreground/70 disabled:opacity-60"
               >
-                Dừng luyện
+                {phase.name === "review" ? "Bỏ bản này" : "Dừng luyện"}
               </button>
             </div>
           </div>
@@ -369,6 +424,20 @@ export default function SpeakingPractice({
                         ? "✓ Đã lưu, nói lại"
                         : "Quay câu này"}
                   </button>
+                  {unsaved[i] && i !== index && (
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => {
+                        leaveStep();
+                        review(i, unsaved[i]);
+                        top.current?.scrollIntoView({ block: "start" });
+                      }}
+                      className="py-1 text-orange-700 disabled:opacity-60"
+                    >
+                      Có video chưa lưu, xem lại
+                    </button>
+                  )}
                 </div>
                 {i in saved && (
                   <TakeVideo src={saved[i]} label={`Bài nói câu ${i + 1}`} />

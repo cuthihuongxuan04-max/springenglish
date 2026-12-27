@@ -4542,3 +4542,104 @@ create policy "Word image files: own"
   on storage.objects for all to authenticated
   using (bucket_id = 'word-images' and split_part(name, '/', 1) = auth.uid()::text)
   with check (bucket_id = 'word-images' and split_part(name, '/', 1) = auth.uid()::text);
+
+-- ===== Nhắc bài sắp đến hạn =====
+-- Mỗi bài nhắc một học sinh một lần. Đổi hạn thì nhắc lại theo hạn mới.
+-- work_id: bài tập hoặc bài luyện nói
+create table if not exists public.due_reminders (
+  work_id uuid not null,
+  student_id uuid not null references public.profiles(id) on delete cascade,
+  due_at timestamptz not null,
+  claimed_at timestamptz not null default now(),
+  sent_at timestamptz,
+  primary key (work_id, student_id, due_at)
+);
+create index if not exists due_reminders_student_id_idx on public.due_reminders (student_id);
+
+alter table public.due_reminders enable row level security;
+revoke all on public.due_reminders from anon, authenticated;
+
+-- Trả về những bài cần gửi email nhắc. Web chạy mỗi sáng, 36 giờ là đủ cho bài hết hạn
+-- tối nay và ngày mai. Email gửi lỗi thì lần chạy sau (cách ít nhất 1 giờ) gửi lại.
+create or replace function public.collect_due_reminders()
+returns table (
+  kind text, work_id uuid, student_id uuid, title text, stage text, due_at timestamptz,
+  class_id uuid, class_name text, email text, full_name text
+)
+language sql
+security definer set search_path = ''
+as $$
+  with work as (
+    select 'homework' as kind, a.id, a.class_id, a.title, a.stage, a.due_at, m.student_id
+    from public.assignments a
+    join public.class_members m on m.class_id = a.class_id
+    where a.stage in ('pre', 'post')
+      and not exists (
+        select 1 from public.submissions s
+        where s.assignment_id = a.id and s.student_id = m.student_id
+      )
+    union all
+    select 'lesson', l.id, l.class_id, l.title, null, l.due_at, m.student_id
+    from public.lessons l
+    join public.class_members m on m.class_id = l.class_id
+    where (
+      select count(*) from public.recordings r
+      where r.lesson_id = l.id and r.student_id = m.student_id
+        and r.sentence < jsonb_array_length(l.sentences)
+    ) < jsonb_array_length(l.sentences)
+  ), due as (
+    select w.*, c.name as class_name
+    from work w
+    join public.classes c on c.id = w.class_id
+    where c.grade is null -- lớp THCS chỉ học theo Unit
+      and c.deleted_at is null
+      and w.due_at > now()
+      and w.due_at <= now() + interval '36 hours'
+  ), claimed as (
+    insert into public.due_reminders as d (work_id, student_id, due_at)
+    select due.id, due.student_id, due.due_at from due
+    on conflict on constraint due_reminders_pkey do update
+      set claimed_at = now()
+      where d.sent_at is null and d.claimed_at < now() - interval '1 hour'
+    returning d.work_id, d.student_id
+  )
+  select due.kind, due.id, due.student_id, due.title, due.stage, due.due_at,
+    due.class_id, due.class_name, p.email, p.full_name
+  from due
+  join claimed on claimed.work_id = due.id and claimed.student_id = due.student_id
+  join public.profiles p on p.id = due.student_id
+  order by due.class_id, due.student_id, due.due_at, due.id;
+$$;
+
+create or replace function public.mark_due_reminders_sent(p_student_id uuid, p_work_ids uuid[])
+returns void
+language sql
+security definer set search_path = ''
+as $$
+  update public.due_reminders
+  set sent_at = now()
+  where student_id = p_student_id and work_id = any (p_work_ids) and sent_at is null;
+$$;
+
+-- Chỉ máy chủ của web gọi được (bằng khóa bí mật), người dùng thì không
+revoke execute on function
+  public.collect_due_reminders(), public.mark_due_reminders_sent(uuid, uuid[])
+from public, anon, authenticated;
+grant execute on function
+  public.collect_due_reminders(), public.mark_due_reminders_sent(uuid, uuid[])
+to service_role;
+
+-- ===== Kho file đã dùng bao nhiêu byte, chỉ giáo viên xem được =====
+create or replace function public.storage_used()
+returns bigint
+language sql stable
+security definer set search_path = ''
+as $$
+  select sum((o.metadata->>'size')::bigint)::bigint
+  from storage.objects o
+  where exists (
+    select 1 from public.profiles where id = auth.uid() and role = 'teacher'
+  );
+$$;
+revoke execute on function public.storage_used() from public, anon;
+grant execute on function public.storage_used() to authenticated;

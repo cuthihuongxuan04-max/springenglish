@@ -1,3 +1,4 @@
+import { sendDueReminders } from "@/lib/reminders";
 import { sendHomeworkWarnings } from "@/lib/warnings";
 
 export const maxDuration = 60;
@@ -8,10 +9,17 @@ export async function GET(request: Request) {
   if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
     return new Response("Unauthorized", { status: 401 });
   }
-  try {
-    return Response.json({ result: await sendHomeworkWarnings() });
-  } catch (error) {
-    console.error("Không xử lý được cảnh báo BTVN:", error);
-    return Response.json({ result: "failed" }, { status: 500 });
-  }
+  // Việc này lỗi thì việc kia vẫn chạy
+  const run = async (name: string, send: typeof sendDueReminders) => {
+    try {
+      return await send();
+    } catch (error) {
+      console.error(`Không xử lý được ${name}:`, error);
+      return "failed";
+    }
+  };
+  const result = await run("cảnh báo BTVN", () => sendHomeworkWarnings());
+  const reminders = await run("thư nhắc hạn", sendDueReminders);
+  const failed = result === "failed" || reminders === "failed";
+  return Response.json({ result, reminders }, { status: failed ? 500 : 200 });
 }
