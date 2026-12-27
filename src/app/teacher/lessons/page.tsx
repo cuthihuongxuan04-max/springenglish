@@ -10,8 +10,8 @@ import {
   countLessonTypes,
   lessonType,
   lessonTypeLabels,
-  feedbackBySentence,
   parseLessonType,
+  waitingSpeakers,
   type LessonContent,
   type SpeakingComment,
 } from "@/lib/speaking";
@@ -20,7 +20,7 @@ type LessonRow = LessonContent & {
   id: string;
   title: string;
   due_at: string;
-  classes: { class_members: { count: number }[] };
+  classes: { class_members: { student_id: string }[] };
   recordings: { student_id: string; sentence: number; saved_at: string }[];
   speaking_comments: ({ student_id: string } & SpeakingComment)[];
 };
@@ -30,19 +30,12 @@ const spokenCount = (lesson: LessonRow) =>
 
 function progressText(lesson: LessonRow) {
   const spoken = new Set(lesson.recordings.map((item) => item.student_id));
-  const total = lesson.classes.class_members[0]?.count ?? 0;
+  const members = lesson.classes.class_members.map((item) => item.student_id);
+  const total = members.length;
   if (spoken.size === 0) return `0/${total} học sinh đã nói`;
-  // Chưa được nhận xét câu nào, hoặc vừa quay lại sau nhận xét
-  const waiting = [...spoken].filter((id) => {
-    const own = (item: { student_id: string }) => item.student_id === id;
-    const feedback = Object.values(
-      feedbackBySentence(
-        lesson.speaking_comments.filter(own),
-        lesson.recordings.filter(own),
-      ),
-    );
-    return feedback.length === 0 || feedback.some((item) => item.retaken);
-  }).length;
+  const waiting = waitingSpeakers(lesson).filter((id) =>
+    members.includes(id),
+  ).length;
   return `${spoken.size}/${total} học sinh đã nói${
     waiting > 0 ? `, ${waiting} em chờ nhận xét` : ", đã nhận xét hết"
   }. Bấm để xem`;
@@ -60,7 +53,7 @@ export default async function TeacherLessonsPage({
   const { data: lessons, error } = await supabase
     .from("lessons")
     .select(
-      "id, title, due_at, video_id, video_path, sentences, classes(class_members(count)), recordings(student_id, sentence, saved_at), speaking_comments(student_id, sentence, comment, rating, redo_due_at, updated_at)",
+      "id, title, due_at, video_id, video_path, sentences, classes(class_members(student_id)), recordings(student_id, sentence, saved_at), speaking_comments(student_id, sentence, comment, rating, redo_due_at, updated_at)",
     )
     .eq("class_id", classRow.id)
     .order("created_at", { ascending: false })

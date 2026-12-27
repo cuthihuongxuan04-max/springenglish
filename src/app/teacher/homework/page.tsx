@@ -27,8 +27,12 @@ type AssignmentRow = {
   skill: string;
   stage: string;
   due_at: string;
-  classes: { class_members: { count: number }[] };
-  submissions: { graded_at: string | null; homework_state: HomeworkState }[];
+  classes: { class_members: { student_id: string }[] };
+  submissions: {
+    student_id: string;
+    graded_at: string | null;
+    homework_state: HomeworkState;
+  }[];
 };
 
 export default async function TeacherHomeworkPage({
@@ -44,7 +48,7 @@ export default async function TeacherHomeworkPage({
   const { data: assignments, error } = await supabase
     .from("assignments")
     .select(
-      "id, title, skill, stage, due_at, classes(class_members(count)), submissions(graded_at, homework_state)",
+      "id, title, skill, stage, due_at, classes(class_members(student_id)), submissions(student_id, graded_at, homework_state)",
     )
     .eq("class_id", classRow.id)
     .order("due_at", { ascending: false })
@@ -174,7 +178,13 @@ export default async function TeacherHomeworkPage({
           <p className="text-sm text-foreground/70">Phần này chưa có bài.</p>
         )}
         {items.map((item) => {
-          const ungraded = item.submissions.filter((s) => !s.graded_at).length;
+          const members = item.classes.class_members;
+          // Em đã nghỉ học thì không còn chờ chấm
+          const ungraded = item.submissions.filter(
+            (s) =>
+              !s.graded_at &&
+              members.some((member) => member.student_id === s.student_id),
+          ).length;
           const unfinished = item.submissions.filter(isUnfinished).length;
           return (
             <WorkCard
@@ -198,8 +208,7 @@ export default async function TeacherHomeworkPage({
               </span>
               <DueDate dueAt={item.due_at} />
               <span className="text-sm text-accent-dark">
-                Đã nộp {item.submissions.length}/
-                {item.classes.class_members[0]?.count ?? 0}
+                Đã nộp {item.submissions.length}/{members.length}
                 {ungraded > 0 && `, ${ungraded} bài chờ chấm`}
                 {unfinished > 0 && `, ${unfinished} em chưa hoàn thành`}
               </span>

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
 
 // Lớp THCS chỉ có Unit (grade: true), lớp khác thì có luyện nói, bài tập và kết quả
 const sections: { label: string; href: string; grade?: boolean }[] = [
@@ -31,11 +32,25 @@ export default function SectionNav({
     .filter((href) => `${pathname}/`.startsWith(`${href}/`))
     .sort((a, b) => b.length - a.length)[0];
 
+  // Điện thoại: menu một hàng vuốt ngang, tự kéo mục đang mở vào giữa
+  const list = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    const row = list.current;
+    const current = row?.querySelector<HTMLElement>("[aria-current]");
+    if (!row || !current) return;
+    const box = current.getBoundingClientRect();
+    const outer = row.getBoundingClientRect();
+    row.scrollLeft += box.left + box.width / 2 - (outer.left + outer.width / 2);
+  }, [active]);
+
   return (
-    <nav aria-label="Menu chính" className="mb-6">
-      <ul className="flex flex-wrap gap-2 text-sm">
+    <nav aria-label="Menu chính" className="-mx-5 mb-6 sm:mx-0">
+      <ul
+        ref={list}
+        className="flex gap-2 overflow-x-auto px-5 text-sm [scrollbar-width:none] sm:flex-wrap sm:px-0"
+      >
         {items.map(({ label, href }) => (
-          <li key={href}>
+          <li key={href} className="shrink-0">
             <Link
               href={
                 href === "/student" ? href : `${href}?class=${studentClass.id}`

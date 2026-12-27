@@ -10,6 +10,7 @@ export default function ChoiceButtons({
   query = {},
   selected,
   counts,
+  left,
 }: {
   options: Record<string, string>;
   param: string;
@@ -18,6 +19,8 @@ export default function ChoiceButtons({
   query?: Record<string, string>;
   selected: string | undefined;
   counts: Record<string, number>;
+  // Số bài học sinh còn phải làm trong từng phần. Trang của giáo viên thì không có.
+  left?: Record<string, number>;
 }) {
   const entries = Object.entries(options);
   const columns =
@@ -25,10 +28,7 @@ export default function ChoiceButtons({
     "grid-cols-3";
   return (
     <>
-      <ul
-        aria-label="Chọn phần"
-        className={`grid gap-2 ${columns}`}
-      >
+      <ul aria-label="Chọn phần" className={`grid gap-2 ${columns}`}>
         {entries.map(([value, label]) => {
           const isOpen = value === selected;
           const search = new URLSearchParams({
@@ -50,7 +50,11 @@ export default function ChoiceButtons({
               >
                 {label}
                 <span className="text-sm font-normal">
-                  {counts[value] ?? 0} bài
+                  {!left || !counts[value]
+                    ? `${counts[value] ?? 0} bài`
+                    : left[value]
+                      ? `Còn ${left[value]} bài`
+                      : "Đã xong"}
                 </span>
               </Link>
             </li>

@@ -1,12 +1,15 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import ActionForm from "@/components/action-form";
 import ConfirmButton from "@/components/confirm-button";
 import Field, { inputClass } from "@/components/field";
 import GradeSelect from "@/components/grade-select";
 import PageShell from "@/components/page-shell";
 import SingleFieldForm from "@/components/single-field-form";
+import WorkCard from "@/components/work-card";
 import { requireArea } from "@/lib/auth";
 import { formatDateTime } from "@/lib/homework";
+import { countWaiting, loadWaiting } from "@/lib/waiting";
 import {
   createClass,
   joinAsAssistant,
@@ -21,6 +24,28 @@ type DeletedClass = {
   students: number;
 };
 
+async function WaitingLink({
+  waiting,
+  classId,
+}: {
+  waiting: ReturnType<typeof loadWaiting>;
+  classId: string;
+}) {
+  const items = await waiting;
+  const count = countWaiting(
+    items?.filter((item) => item.classId === classId) ?? [],
+  );
+  if (count === 0) return null;
+  return (
+    <Link
+      href={`/teacher/waiting?class=${classId}`}
+      className="block rounded-full bg-orange-100 px-4 py-2 text-center text-sm font-medium text-orange-800 hover:bg-orange-200"
+    >
+      {count} bài chờ chấm
+    </Link>
+  );
+}
+
 export default async function TeacherPage() {
   const { supabase, role, displayName } = await requireArea("teacher");
 
@@ -32,37 +57,13 @@ export default async function TeacherPage() {
         .order("created_at", { ascending: false }),
       supabase.rpc("deleted_classes"),
     ]);
+  // Không chờ ở đây: danh sách lớp hiện ngay, số bài chờ chấm hiện sau
+  const waiting = loadWaiting(supabase);
   const deleted = deletedData as DeletedClass[] | null;
 
   return (
     <PageShell role={role} title="Lớp của tôi" subtitle={displayName}>
-      {role === "teacher" ? (
-        <ActionForm action={createClass} buttonLabel="Tạo lớp" resetOnSuccess>
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <Field label="Tạo lớp mới">
-              <input
-                name="className"
-                required
-                maxLength={100}
-                autoComplete="off"
-                className={inputClass}
-              />
-            </Field>
-            <GradeSelect />
-          </div>
-        </ActionForm>
-      ) : (
-        <SingleFieldForm
-          action={joinAsAssistant}
-          name="assistantCode"
-          label="Vào lớp bằng mã trợ giảng giáo viên gửi"
-          buttonLabel="Vào lớp"
-          maxLength={20}
-          inputClassName="uppercase"
-        />
-      )}
-
-      <div className="mt-6 flex flex-col gap-3">
+      <div className="flex flex-col gap-3">
         {error && (
           <p className="text-sm text-red-600">
             Không tải được danh sách lớp, vui lòng tải lại trang.
@@ -71,27 +72,54 @@ export default async function TeacherPage() {
         {classes?.length === 0 && (
           <p className="text-sm text-foreground/70">
             {role === "teacher"
-              ? "Bạn chưa có lớp nào. Nhập tên lớp ở trên để tạo lớp đầu tiên."
+              ? "Bạn chưa có lớp nào. Nhập tên lớp ở dưới để tạo lớp đầu tiên."
               : "Bạn chưa có lớp nào. Hãy xin mã trợ giảng từ giáo viên."}
           </p>
         )}
         {classes?.map((item) => (
-          <Link
+          <WorkCard
             key={item.id}
             href={`/teacher/classes/${item.id}`}
-            className="flex items-center justify-between gap-4 rounded-2xl border border-accent-dark/20 px-4 py-3 hover:bg-accent-dark/5"
+            tools={
+              <Suspense>
+                <WaitingLink waiting={waiting} classId={item.id} />
+              </Suspense>
+            }
           >
-            <span className="min-w-0">
-              <span className="block break-words font-medium">{item.name}</span>
-              <span className="text-sm text-foreground/70">
-                {item.class_members[0]?.count ?? 0} học sinh
-              </span>
+            <span className="block break-words font-medium">{item.name}</span>
+            <span className="block text-sm text-foreground/70">
+              {item.class_members[0]?.count ?? 0} học sinh, mã lớp {item.code}
             </span>
-            <span className="shrink-0 rounded-lg bg-background px-3 py-1 text-accent-dark">
-              {item.code}
-            </span>
-          </Link>
+          </WorkCard>
         ))}
+      </div>
+
+      <div className="mt-8">
+        {role === "teacher" ? (
+          <ActionForm action={createClass} buttonLabel="Tạo lớp" resetOnSuccess>
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <Field label="Tạo lớp mới">
+                <input
+                  name="className"
+                  required
+                  maxLength={100}
+                  autoComplete="off"
+                  className={inputClass}
+                />
+              </Field>
+              <GradeSelect />
+            </div>
+          </ActionForm>
+        ) : (
+          <SingleFieldForm
+            action={joinAsAssistant}
+            name="assistantCode"
+            label="Vào lớp bằng mã trợ giảng giáo viên gửi"
+            buttonLabel="Vào lớp"
+            maxLength={20}
+            inputClassName="uppercase"
+          />
+        )}
       </div>
 
       {deletedError && role === "teacher" && (

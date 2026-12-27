@@ -14,6 +14,7 @@ import {
   setClassFee,
 } from "./actions";
 import SessionBilling from "./session-billing";
+import TuitionSettings from "./tuition-settings";
 
 type Member = {
   student_id: string;
@@ -114,21 +115,31 @@ export default async function TuitionPage({
 
   const bySessions = billing === "sessions";
 
-  return (
-    <PageShell
-      role={role}
-      title={selected.name}
-      back={`/teacher/classes/${selected.id}`}
-    >
-      <ClassNav
-        role={role}
-        classId={selected.id}
-        grade={selected.grade}
-        current="/teacher/tuition"
-      />
-
+  const monthNav = (
+    <div className="mb-6 flex items-center justify-between gap-2 text-sm">
+      <Link
+        href={monthHref(shiftMonth(month, -1))}
+        scroll={false}
+        className="font-medium text-accent-dark"
+      >
+        ← Trước
+      </Link>
+      <h2 className="text-base font-medium">Tháng {formatMonth(month)}</h2>
+      <Link
+        href={monthHref(nextMonth)}
+        scroll={false}
+        className="font-medium text-accent-dark"
+      >
+        Sau →
+      </Link>
+    </div>
+  );
+  // Cài một lần là xong nên nằm dưới, gập lại. Thiếu giá thì mở sẵn.
+  const openSettings = price === undefined;
+  const settings = (
+    <>
       {billing && (
-        <div className="mb-6">
+        <div>
           <ActionForm
             key={`${selected.id}-${billing}`}
             action={setBilling}
@@ -151,22 +162,48 @@ export default async function TuitionPage({
           </ActionForm>
         </div>
       )}
-
-      <div className="mb-6 flex items-center justify-between gap-2 text-sm">
-        <Link
-          href={monthHref(shiftMonth(month, -1))}
-          className="font-medium text-accent-dark"
+      <div>
+        {bySessions && monthNav}
+        <ActionForm
+          key={`${selected.id}-${month}`}
+          action={setClassFee}
+          buttonLabel="Lưu giá"
         >
-          ← Trước
-        </Link>
-        <h2 className="text-base font-medium">Tháng {formatMonth(month)}</h2>
-        <Link
-          href={monthHref(nextMonth)}
-          className="font-medium text-accent-dark"
-        >
-          Sau →
-        </Link>
+          <input type="hidden" name="classId" value={selected.id} />
+          <input type="hidden" name="month" value={month} />
+          <Field
+            label={`Giá mỗi buổi (đồng), áp dụng từ tháng ${formatMonth(month)} trở đi`}
+          >
+            <input
+              type="number"
+              name="price"
+              required
+              min={0}
+              max={10000000}
+              step={1}
+              inputMode="numeric"
+              placeholder="150000"
+              defaultValue={price}
+              className={inputClass}
+            />
+          </Field>
+        </ActionForm>
       </div>
+    </>
+  );
+
+  return (
+    <PageShell
+      role={role}
+      title={selected.name}
+      back={`/teacher/classes/${selected.id}`}
+    >
+      <ClassNav
+        role={role}
+        classId={selected.id}
+        grade={selected.grade}
+        current="/teacher/tuition"
+      />
 
       {failed ? (
         <p className="text-sm text-red-600">
@@ -174,31 +211,6 @@ export default async function TuitionPage({
         </p>
       ) : (
         <>
-          <ActionForm
-            key={`${selected.id}-${month}`}
-            action={setClassFee}
-            buttonLabel="Lưu giá"
-          >
-            <input type="hidden" name="classId" value={selected.id} />
-            <input type="hidden" name="month" value={month} />
-            <Field
-              label={`Giá mỗi buổi (đồng), áp dụng từ tháng ${formatMonth(month)} trở đi`}
-            >
-              <input
-                type="number"
-                name="price"
-                required
-                min={0}
-                max={10000000}
-                step={1}
-                inputMode="numeric"
-                placeholder="150000"
-                defaultValue={price}
-                className={inputClass}
-              />
-            </Field>
-          </ActionForm>
-
           {bySessions && (
             <SessionBilling
               key={selected.id}
@@ -206,11 +218,15 @@ export default async function TuitionPage({
               teacherId={userId}
               classId={selected.id}
               className={selected.name}
-            />
+              openSettings={openSettings || params.month !== undefined}
+            >
+              {settings}
+            </SessionBilling>
           )}
+          {!bySessions && monthNav}
           {bySessions ? null : price === undefined ? (
             <p className="text-sm text-foreground/70">
-              Nhập giá mỗi buổi để web tính học phí.
+              Nhập giá mỗi buổi ở phần Cài đặt học phí để web tính học phí.
             </p>
           ) : (
             <dl className="my-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -297,6 +313,9 @@ export default async function TuitionPage({
               </li>
             ))}
           </ul>
+          {!bySessions && (
+            <TuitionSettings open={openSettings}>{settings}</TuitionSettings>
+          )}
         </>
       )}
     </PageShell>

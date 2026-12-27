@@ -34,6 +34,7 @@ const groups: { name: string; items: Item[] }[] = [
       { label: "Học theo Unit", path: "/teacher/units", units: true },
       { label: "Luyện nói", path: "/teacher/lessons", units: false },
       { label: "Bài tập", path: "/teacher/homework", units: false },
+      { label: "Chờ chấm", path: "/teacher/waiting", units: false },
       { label: "Từ vựng", path: "/teacher/vocabulary" },
       { label: "Tài liệu", path: "/teacher/documents" },
     ],

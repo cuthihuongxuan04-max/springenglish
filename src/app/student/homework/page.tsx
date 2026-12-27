@@ -8,10 +8,10 @@ import {
   parseStage,
   stageLabels,
   skillLabels,
-  isUnfinished,
   submissionStatus,
   type SubmissionSummary,
 } from "@/lib/homework";
+import { homeworkLeft, sortByLeft, statusColor } from "@/lib/todo";
 
 type AssignmentRow = {
   id: string;
@@ -41,7 +41,11 @@ export default async function StudentHomeworkPage({
     .order("due_at", { ascending: false })
     .overrideTypes<AssignmentRow[], { merge: false }>();
 
-  const items = (assignments ?? []).filter((item) => item.stage === stage);
+  const isLeft = (item: AssignmentRow) => homeworkLeft(item.submissions);
+  const items = sortByLeft(
+    (assignments ?? []).filter((item) => item.stage === stage),
+    isLeft,
+  );
 
   return (
     <PageShell
@@ -72,6 +76,7 @@ export default async function StudentHomeworkPage({
             classId={studentClass.id}
             selected={stage}
             counts={countStages(assignments)}
+            left={countStages(assignments.filter(isLeft))}
           />
         )}
         {stage && items.length === 0 && !error && (
@@ -89,7 +94,11 @@ export default async function StudentHomeworkPage({
             </span>
             <DueDate dueAt={item.due_at} />
             <span
-              className={`text-sm ${isUnfinished(item.submissions[0]) ? "font-medium text-red-600" : "text-accent-dark"}`}
+              className={`text-sm ${statusColor(
+                isLeft(item),
+                item.submissions.length > 0 ||
+                  new Date(item.due_at) < new Date(),
+              )}`}
             >
               {submissionStatus(item.due_at, item.submissions[0])}
             </span>

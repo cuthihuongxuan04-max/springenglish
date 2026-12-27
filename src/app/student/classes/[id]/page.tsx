@@ -1,17 +1,20 @@
 import Link from "next/link";
 import { RankingAside } from "@/components/class-ranking";
 import PageShell from "@/components/page-shell";
+import TodoList from "@/components/todo-list";
 import { requireStudentClass } from "@/lib/auth";
-import { isUnfinished, type HomeworkState } from "@/lib/homework";
+import {
+  homeworkLeft,
+  speakingLeft,
+  todoItems,
+  type HomeworkRow,
+  type SpeakingRow,
+} from "@/lib/todo";
 
-type LessonRow = { sentences: unknown[]; recordings: { sentence: number }[] };
-type AssignmentRow = { submissions: { homework_state: HomeworkState }[] };
-
-function workLeft(doneList: boolean[] | undefined) {
-  if (!doneList) return "Bấm để xem bài";
-  if (doneList.length === 0) return "Chưa có bài";
-  const left = doneList.filter((done) => !done).length;
-  return left > 0 ? `Còn ${left} bài chưa xong` : "Đã làm hết bài";
+function workLeft(rows: unknown[] | null, left: number) {
+  if (!rows) return "Bấm để xem bài";
+  if (rows.length === 0) return "Chưa có bài";
+  return left > 0 ? `Còn ${left} bài` : "Đã làm hết bài";
 }
 
 export default async function StudentClassPage({
@@ -26,32 +29,33 @@ export default async function StudentClassPage({
   const [{ data: lessons }, { data: assignments }] = await Promise.all([
     supabase
       .from("lessons")
-      .select("sentences, recordings(sentence)")
+      .select(
+        "id, title, due_at, video_id, video_path, sentences, recordings(sentence, saved_at), speaking_comments(sentence, comment, rating, redo_due_at, updated_at)",
+      )
       .eq("class_id", studentClass.id)
-      .overrideTypes<LessonRow[], { merge: false }>(),
+      .overrideTypes<SpeakingRow[], { merge: false }>(),
     supabase
       .from("assignments")
-      .select("submissions(homework_state)")
+      .select(
+        "id, title, skill, due_at, submissions(submitted_at, score, graded_at, homework_state)",
+      )
       .eq("class_id", studentClass.id)
-      .overrideTypes<AssignmentRow[], { merge: false }>(),
+      .overrideTypes<HomeworkRow[], { merge: false }>(),
   ]);
 
   const items = [
     {
       label: "Luyện nói",
       href: "/student/speaking",
-      note: workLeft(
-        lessons?.map((item) => item.recordings.length >= item.sentences.length),
-      ),
+      note: workLeft(lessons, (lessons ?? []).filter(speakingLeft).length),
     },
     {
       label: "Bài tập",
       href: "/student/homework",
       note: workLeft(
-        assignments?.map(
-          ({ submissions: [submission] }) =>
-            Boolean(submission) && !isUnfinished(submission),
-        ),
+        assignments,
+        (assignments ?? []).filter((item) => homeworkLeft(item.submissions))
+          .length,
       ),
     },
     {
@@ -92,6 +96,15 @@ export default async function StudentClassPage({
         />
       }
     >
+      {lessons && assignments ? (
+        lessons.length + assignments.length > 0 && (
+          <TodoList {...todoItems(assignments, lessons)} />
+        )
+      ) : (
+        <p className="mb-6 text-sm text-red-600">
+          Không tải được các bài cần làm, em tải lại trang nhé.
+        </p>
+      )}
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {items.map(({ label, href, note }) => (
           <li key={href}>
@@ -105,12 +118,6 @@ export default async function StudentClassPage({
           </li>
         ))}
       </ul>
-      <Link
-        href="/student"
-        className="mt-6 inline-block text-sm font-medium text-accent-dark"
-      >
-        Về danh sách lớp
-      </Link>
     </PageShell>
   );
 }

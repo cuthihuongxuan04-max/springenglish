@@ -159,6 +159,24 @@ export function feedbackBySentence(
   );
 }
 
+// Những em đang chờ nhận xét: chưa được nhận xét câu nào, hoặc vừa quay lại sau nhận xét
+export function waitingSpeakers(lesson: {
+  recordings: ({ student_id: string } & Take)[];
+  speaking_comments: ({ student_id: string } & SpeakingComment)[];
+}) {
+  const spoken = new Set(lesson.recordings.map((item) => item.student_id));
+  return [...spoken].filter((id) => {
+    const own = (item: { student_id: string }) => item.student_id === id;
+    const feedback = Object.values(
+      feedbackBySentence(
+        lesson.speaking_comments.filter(own),
+        lesson.recordings.filter(own),
+      ),
+    );
+    return feedback.length === 0 || feedback.some((item) => item.retaken);
+  });
+}
+
 export function countRedo(comments: SpeakingComment[], takes: Take[]) {
   return Object.values(feedbackBySentence(comments, takes)).filter(
     ({ redo }) => redo,

@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { removeStudent } from "@/app/teacher/actions";
 
+// Nút xóa nằm sau dấu ⋯ để không bấm nhầm
 export default function RemoveStudent({
   classId,
   studentId,
@@ -12,6 +13,7 @@ export default function RemoveStudent({
   studentId: string;
   name: string;
 }) {
+  const [open, setOpen] = useState(false);
   const [error, setError] = useState<string>();
   const [pending, startTransition] = useTransition();
 
@@ -35,21 +37,32 @@ export default function RemoveStudent({
   }
 
   return (
-    <span className="mt-2 block">
+    <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+      {open && (
+        <button
+          type="button"
+          onClick={remove}
+          disabled={pending}
+          aria-label={`Xóa ${name} khỏi lớp`}
+          className="rounded-full border border-red-600/30 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-60"
+        >
+          {pending ? "Đang xóa..." : "Xóa khỏi lớp"}
+        </button>
+      )}
       <button
         type="button"
-        onClick={remove}
-        disabled={pending}
-        aria-label={`Xóa ${name} khỏi lớp`}
-        className="rounded-full border border-red-600/30 px-3 py-1 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-60"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        aria-label={`Thêm lựa chọn cho ${name}`}
+        className="flex size-10 items-center justify-center rounded-full text-xl font-bold text-accent-dark hover:bg-accent/40"
       >
-        {pending ? "Đang xóa..." : "Xóa khỏi lớp"}
+        ⋯
       </button>
       {error && (
-        <span role="alert" className="mt-1 block text-red-600">
+        <span role="alert" className="w-full text-right text-sm text-red-600">
           {error}
         </span>
       )}
-    </span>
+    </div>
   );
 }

@@ -6,26 +6,21 @@ import { requireStudentClass, studentClassPath } from "@/lib/auth";
 import {
   commentStatus,
   countLessonTypes,
-  countRedo,
   feedbackBySentence,
   nextRedoDue,
   lessonType,
   lessonTypeLabels,
   parseLessonType,
   speakingStatus,
-  type LessonContent,
-  type SpeakingComment,
 } from "@/lib/speaking";
+import {
+  sortByLeft,
+  speakingLeft,
+  statusColor,
+  type SpeakingRow,
+} from "@/lib/todo";
 
-type LessonRow = LessonContent & {
-  id: string;
-  title: string;
-  due_at: string;
-  recordings: { sentence: number; saved_at: string }[];
-  speaking_comments: SpeakingComment[];
-};
-
-function RedoDue({ lesson }: { lesson: LessonRow }) {
+function RedoDue({ lesson }: { lesson: SpeakingRow }) {
   const dueAt = nextRedoDue(
     feedbackBySentence(lesson.speaking_comments, lesson.recordings),
   );
@@ -48,9 +43,12 @@ export default async function StudentSpeakingPage({
     )
     .eq("class_id", studentClass.id)
     .order("created_at", { ascending: false })
-    .overrideTypes<LessonRow[], { merge: false }>();
+    .overrideTypes<SpeakingRow[], { merge: false }>();
 
-  const items = (lessons ?? []).filter((lesson) => lessonType(lesson) === type);
+  const items = sortByLeft(
+    (lessons ?? []).filter((lesson) => lessonType(lesson) === type),
+    speakingLeft,
+  );
 
   return (
     <PageShell
@@ -83,6 +81,7 @@ export default async function StudentSpeakingPage({
             classId={studentClass.id}
             selected={type}
             counts={countLessonTypes(lessons)}
+            left={countLessonTypes(lessons.filter(speakingLeft))}
           />
         )}
         {type && items.length === 0 && !error && (
@@ -99,7 +98,11 @@ export default async function StudentSpeakingPage({
             </span>
             <DueDate dueAt={lesson.due_at} />
             <span
-              className={`text-sm ${countRedo(lesson.speaking_comments, lesson.recordings) > 0 ? "font-medium text-red-600" : "text-accent-dark"}`}
+              className={`text-sm ${statusColor(
+                speakingLeft(lesson),
+                lesson.recordings.length >= lesson.sentences.length ||
+                  new Date(lesson.due_at) < new Date(),
+              )}`}
             >
               {speakingStatus(
                 lesson.due_at,

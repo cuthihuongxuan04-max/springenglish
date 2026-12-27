@@ -7,6 +7,8 @@ import UnitClassSummary from "@/components/unit-summary";
 import { requireTeacherClass } from "@/lib/auth";
 import { formatDate } from "@/lib/dates";
 import {
+  classStats,
+  completionPercent,
   formatScore,
   listTitles,
   loadClassData,
@@ -59,6 +61,28 @@ export default async function TeacherResultsPage({
         )
       : [];
 
+  const overall = classStats(ranked.map(({ progress }) => progress));
+  const percent = completionPercent(overall);
+  const score = (value: number | null) =>
+    value === null ? "–" : formatScore(value);
+  const tiles = [
+    {
+      label: "Hoàn thành BTVN",
+      value: percent === null ? "–" : `${percent}%`,
+      note: `${overall.homeworkSubmitted}/${overall.homeworkTotal} lượt nộp bài`,
+    },
+    {
+      label: "Điểm BTVN trung bình",
+      value: score(overall.homeworkAverage),
+      note: "thang 10",
+    },
+    {
+      label: "Điểm mini test trung bình",
+      value: score(overall.testAverage),
+      note: "thang 10",
+    },
+  ];
+
   return (
     <PageShell
       role={role}
@@ -95,6 +119,33 @@ export default async function TeacherResultsPage({
         </p>
       ) : (
         <>
+          {members.length > 0 && (
+            <section className="mb-8">
+              <h2 className="mb-3 font-medium">Cả lớp</h2>
+              <dl className="grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-3">
+                {tiles.map((item) => (
+                  <div
+                    key={item.label}
+                    className="rounded-2xl bg-background px-4 py-3"
+                  >
+                    <dt className="text-sm text-foreground/70">{item.label}</dt>
+                    <dd>
+                      <span className="block text-2xl font-semibold text-accent-dark">
+                        {item.value}
+                      </span>
+                      <span className="text-sm text-foreground/70">
+                        {item.note}
+                      </span>
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="mt-2 text-sm text-foreground/70">
+                Chỉ tính các bài đã hết hạn hoặc đã nộp, nộp muộn vẫn tính là đã
+                nộp.
+              </p>
+            </section>
+          )}
           <h2 className="mb-1 font-medium">Học sinh ({members.length})</h2>
           <p className="mb-3 text-sm text-foreground/70">
             Cứ đủ {SESSIONS_PER_REPORT} buổi điểm danh (tính cả buổi vắng), web
@@ -120,6 +171,8 @@ export default async function TeacherResultsPage({
                     <span className="block text-sm text-foreground/70">
                       Nộp {overall.homeworkSubmitted}/{overall.homeworkTotal}{" "}
                       bài
+                      {completionPercent(overall) !== null &&
+                        ` (${completionPercent(overall)}%)`}
                       {overall.homeworkAverage !== null &&
                         `, BTVN ${formatScore(overall.homeworkAverage)}`}
                       {overall.testAverage !== null &&

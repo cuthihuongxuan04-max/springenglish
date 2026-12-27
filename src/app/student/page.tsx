@@ -15,16 +15,7 @@ export default async function StudentPage() {
 
   return (
     <PageShell role="student" title="Lớp của em" subtitle={displayName}>
-      <SingleFieldForm
-        action={joinClass}
-        name="classCode"
-        label="Tham gia lớp bằng mã giáo viên gửi"
-        buttonLabel="Tham gia"
-        maxLength={10}
-        inputClassName="uppercase"
-      />
-
-      <div className="mt-6 flex flex-col gap-3">
+      <div className="flex flex-col gap-3">
         {error && (
           <p className="text-sm text-red-600">
             Không tải được danh sách lớp, vui lòng tải lại trang.
@@ -32,13 +23,11 @@ export default async function StudentPage() {
         )}
         {classes?.length === 0 && (
           <p className="text-sm text-foreground/70">
-            Em chưa tham gia lớp nào. Nhập mã lớp ở trên để bắt đầu học.
+            Em chưa tham gia lớp nào. Nhập mã lớp ở dưới để bắt đầu học.
           </p>
         )}
         {classes && classes.length > 0 && (
-          <p className="text-sm text-foreground/70">
-            Bấm vào lớp để học.
-          </p>
+          <p className="text-sm text-foreground/70">Bấm vào lớp để học.</p>
         )}
         {classes?.map((item) => (
           <Link
@@ -52,6 +41,17 @@ export default async function StudentPage() {
         ))}
       </div>
       {classes && classes.length > 0 && <StudyStreak supabase={supabase} />}
+
+      <div className="mt-8">
+        <SingleFieldForm
+          action={joinClass}
+          name="classCode"
+          label="Vào lớp mới bằng mã giáo viên gửi"
+          buttonLabel="Tham gia"
+          maxLength={10}
+          inputClassName="uppercase"
+        />
+      </div>
     </PageShell>
   );
 }

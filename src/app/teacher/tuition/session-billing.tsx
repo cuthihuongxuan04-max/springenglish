@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import ActionForm from "@/components/action-form";
 import ParentContacts from "@/components/parent-contacts";
@@ -20,6 +21,7 @@ import {
   studentProgress,
 } from "@/lib/progress";
 import { saveNotice } from "./actions";
+import TuitionSettings from "./tuition-settings";
 
 type Member = {
   student_id: string;
@@ -42,11 +44,16 @@ export default async function SessionBilling({
   teacherId,
   classId,
   className,
+  openSettings,
+  children,
 }: {
   supabase: SupabaseClient;
   teacherId: string;
   classId: string;
   className: string;
+  openSettings: boolean;
+  // Phần cài đặt chung: cách thu và giá mỗi buổi
+  children: ReactNode;
 }) {
   const [data, members, fees, contacts, notices, qr] = await Promise.all([
     loadClassData(supabase, classId),
@@ -189,12 +196,12 @@ export default async function SessionBilling({
             </p>
           ) : (
             <p className="text-red-600">
-              Chưa có giá buổi học cho những buổi này. Đặt giá ở phần Giá mỗi
-              buổi, chọn đúng tháng bắt đầu.
+              Chưa có giá buổi học cho những buổi này. Mở Cài đặt học phí ở
+              cuối trang, chọn đúng tháng bắt đầu rồi đặt giá.
             </p>
           )}
           {!contact && (
-            <p className="text-red-600">Chưa có số Zalo phụ huynh.</p>
+            <p className="text-red-600">Chưa có số Zalo phụ huynh, thêm ở Cài đặt học phí cuối trang.</p>
           )}
           {notice?.sent_at && (
             <p className="text-accent-dark">Đã gửi ngày {day(notice.sent_at)}</p>
@@ -233,13 +240,6 @@ export default async function SessionBilling({
 
   return (
     <div className="flex flex-col gap-4">
-      <PaymentQr teacherId={teacherId} url={qrUrl} />
-      <ParentContacts
-        classId={classId}
-        students={students}
-        contacts={contacts.data}
-      />
-
       {groups.map(({ title, items }) => (
         <section key={title} className="flex flex-col gap-3">
           <h2 className="mt-2 font-medium">
@@ -270,6 +270,15 @@ export default async function SessionBilling({
           </ul>
         </details>
       )}
+      <TuitionSettings open={openSettings}>
+        {children}
+        <PaymentQr teacherId={teacherId} url={qrUrl} />
+        <ParentContacts
+          classId={classId}
+          students={students}
+          contacts={contacts.data}
+        />
+      </TuitionSettings>
     </div>
   );
 }
