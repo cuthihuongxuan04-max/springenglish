@@ -4878,3 +4878,161 @@ as $$
 $$;
 revoke execute on function public.mark_backed_up() from public, anon;
 grant execute on function public.mark_backed_up() to authenticated;
+
+-- ===== Tự sao lưu mỗi tuần =====
+-- Mọi dữ liệu của một giáo viên, trừ lớp đã xóa. File bài nộp, ảnh, video chỉ có tên.
+create or replace function private.backup_data(p_teacher uuid)
+returns jsonb
+language sql stable
+security definer set search_path = ''
+as $$
+  with c as materialized (
+    select id, name, code, grade, created_at from public.classes
+    where teacher_id = p_teacher and deleted_at is null
+  )
+  select jsonb_build_object(
+    'classes', (select jsonb_agg(to_jsonb(c) order by c.created_at, c.id) from c),
+    'members', (
+      select jsonb_agg(to_jsonb(x) || jsonb_build_object('full_name', p.full_name, 'email', p.email)
+        order by x.class_id, x.student_id)
+      from public.class_members x join c on c.id = x.class_id
+      join public.profiles p on p.id = x.student_id
+    ),
+    'parents', (
+      select jsonb_agg(to_jsonb(x) order by x.class_id, x.id)
+      from public.parent_contacts x join c on c.id = x.class_id
+    ),
+    'attendance', (
+      select jsonb_agg(to_jsonb(x) || jsonb_build_object('class_id', s.class_id, 'held_on', s.held_on)
+        order by s.class_id, s.held_on, x.student_id)
+      from public.attendance x join public.class_sessions s on s.id = x.session_id
+      join c on c.id = s.class_id
+    ),
+    'fees', (
+      select jsonb_agg(to_jsonb(x) order by x.class_id, x.from_month)
+      from public.class_fees x join c on c.id = x.class_id
+    ),
+    'payments', (
+      select jsonb_agg(to_jsonb(x) order by x.class_id, x.month, x.student_id)
+      from public.tuition_payments x join c on c.id = x.class_id
+    ),
+    'notices', (
+      select jsonb_agg(to_jsonb(x) order by x.class_id, x.student_id, x.period)
+      from public.tuition_notices x join c on c.id = x.class_id
+    ),
+    'assignments', (
+      select jsonb_agg(to_jsonb(x) || jsonb_build_object('key', k.answers) order by x.due_at, x.id)
+      from public.assignments x join c on c.id = x.class_id
+      left join public.assignment_keys k on k.assignment_id = x.id
+    ),
+    'submissions', (
+      select jsonb_agg(to_jsonb(x) order by x.submitted_at, x.id)
+      from public.submissions x join public.assignments a on a.id = x.assignment_id
+      join c on c.id = a.class_id
+    ),
+    'versions', (
+      select jsonb_agg(to_jsonb(x) order by x.submission_id, x.number)
+      from public.essay_versions x join public.submissions s on s.id = x.submission_id
+      join public.assignments a on a.id = s.assignment_id join c on c.id = a.class_id
+    ),
+    'lessons', (
+      select jsonb_agg(to_jsonb(x) order by x.due_at, x.id)
+      from public.lessons x join c on c.id = x.class_id
+    ),
+    'comments', (
+      select jsonb_agg(to_jsonb(x) order by x.lesson_id, x.student_id, x.sentence)
+      from public.speaking_comments x join public.lessons l on l.id = x.lesson_id
+      join c on c.id = l.class_id
+    ),
+    'tests', (
+      select jsonb_agg(to_jsonb(x) || jsonb_build_object(
+          'class_id', t.class_id, 'title', t.title, 'held_on', t.held_on
+        ) order by t.held_on, t.id, x.student_id)
+      from public.mini_test_scores x join public.mini_tests t on t.id = x.test_id
+      join c on c.id = t.class_id
+    ),
+    'reports', (
+      select jsonb_agg(to_jsonb(x) order by x.class_id, x.student_id, x.period)
+      from public.report_comments x join c on c.id = x.class_id
+    ),
+    'sets', (
+      select jsonb_agg(to_jsonb(x) order by x.created_at, x.id)
+      from public.vocab_sets x join c on c.id = x.class_id
+    ),
+    'exercises', (
+      select jsonb_agg(to_jsonb(x) || jsonb_build_object('topic', t.name, 'key', k.answers)
+        order by x.created_at, x.id)
+      from public.unit_exercises x
+      left join public.unit_topics t on t.id = x.topic_id
+      left join public.unit_exercise_keys k on k.exercise_id = x.id
+      where x.teacher_id = p_teacher
+    ),
+    'unit_results', (
+      select jsonb_agg(to_jsonb(x) order by x.exercise_id, x.student_id)
+      from public.unit_results x join public.unit_exercises e on e.id = x.exercise_id
+      where e.teacher_id = p_teacher
+        and exists (
+          select 1 from public.class_members m join c on c.id = m.class_id
+          where m.student_id = x.student_id
+        )
+    ),
+    'announcements', (
+      select jsonb_agg(to_jsonb(x) order by x.created_at, x.id)
+      from public.announcements x join c on c.id = x.class_id
+    ),
+    'documents', (
+      select jsonb_agg(to_jsonb(x) order by x.created_at, x.id)
+      from public.class_documents x join c on c.id = x.class_id
+    )
+  );
+$$;
+revoke execute on function private.backup_data(uuid) from public;
+
+-- Giáo viên tự tải về
+create or replace function public.my_backup()
+returns jsonb
+language sql stable
+security definer set search_path = ''
+as $$
+  select private.backup_data(auth.uid());
+$$;
+revoke execute on function public.my_backup() from public, anon;
+grant execute on function public.my_backup() to authenticated;
+
+-- Web gửi vào email. 6 ngày rưỡi vì mỗi sáng web chạy lệch giờ một chút.
+create or replace function public.teachers_to_back_up()
+returns table (id uuid, email text)
+language sql stable
+security definer set search_path = ''
+as $$
+  select p.id, p.email from public.profiles p
+  where p.role = 'teacher'
+    and (p.backed_up_at is null or p.backed_up_at < now() - interval '6 days 12 hours')
+    and exists (
+      select 1 from public.classes c where c.teacher_id = p.id and c.deleted_at is null
+    );
+$$;
+
+create or replace function public.collect_backup(p_teacher uuid)
+returns jsonb
+language sql stable
+security definer set search_path = ''
+as $$
+  select private.backup_data(p_teacher);
+$$;
+
+create or replace function public.mark_backup_sent(p_teacher uuid)
+returns void
+language sql
+security definer set search_path = ''
+as $$
+  update public.profiles set backed_up_at = now() where id = p_teacher;
+$$;
+
+-- Chỉ máy chủ của web gọi được (bằng khóa bí mật), người dùng thì không
+revoke execute on function
+  public.teachers_to_back_up(), public.collect_backup(uuid), public.mark_backup_sent(uuid)
+from public, anon, authenticated;
+grant execute on function
+  public.teachers_to_back_up(), public.collect_backup(uuid), public.mark_backup_sent(uuid)
+to service_role;

@@ -1,4 +1,3 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { formatAnswerKey, type Question } from "@/lib/answer-key";
 import { formatDate, formatMonth, todayInVietnam } from "@/lib/dates";
 import {
@@ -21,288 +20,130 @@ import {
   type UnitQuestion,
 } from "@/lib/units";
 import type { VocabWord } from "@/lib/vocab";
-import { downloadExcel, type Cell } from "@/lib/xlsx";
-
-// Supabase trả về tối đa 1000 dòng mỗi lần nên phải đọc từng trang
-const PAGE = 1000;
-
-async function readAll<T>(
-  supabase: SupabaseClient,
-  table: string,
-  columns: string,
-  // Thứ tự phải cố định thì các trang mới không trùng, không sót
-  order: string[],
-): Promise<T[]> {
-  const rows: T[] = [];
-  for (;;) {
-    let query = supabase.from(table).select(columns);
-    for (const column of order) query = query.order(column);
-    const { data, error } = await query.range(
-      rows.length,
-      rows.length + PAGE - 1,
-    );
-    if (error) throw error;
-    rows.push(...(data as T[]));
-    if (data.length < PAGE) return rows;
-  }
-}
+import type { Cell } from "@/lib/xlsx";
 
 type Student = { student_id: string };
 type InClass = { class_id: string };
 
-// Tải mọi thứ giáo viên xem được về một file Excel. Video, ảnh, audio và file bài nộp không
-// nằm trong này, chỉ có tên file.
-export async function downloadBackup(supabase: SupabaseClient) {
-  const read = <T>(table: string, columns: string, ...order: string[]) =>
-    readAll<T>(supabase, table, columns, order);
-  const [
-    classes,
-    members,
-    parents,
-    sessions,
-    fees,
-    payments,
-    notices,
-    assignments,
-    keys,
-    submissions,
-    versions,
-    lessons,
-    comments,
-    tests,
-    reports,
-    sets,
-    exercises,
-    unitResults,
-    announcements,
-    documents,
-  ] = await Promise.all([
-    read<{
-      id: string;
-      name: string;
-      code: string;
-      grade: number | null;
-      created_at: string;
-    }>("classes", "id, name, code, grade, created_at", "created_at", "id"),
-    read<
-      InClass &
-        Student & {
-          joined_at: string;
-          profiles: { full_name: string | null; email: string | null } | null;
-        }
-    >(
-      "class_members",
-      "class_id, student_id, joined_at, profiles(full_name, email)",
-      "class_id",
-      "student_id",
-    ),
-    read<
-      InClass & { student_name: string; parent_name: string; phone: string }
-    >(
-      "parent_contacts",
-      "class_id, student_name, parent_name, phone",
-      "class_id",
-      "id",
-    ),
-    read<
-      InClass & {
-        held_on: string;
-        attendance: (Student & { present: boolean; excused: boolean })[];
-      }
-    >(
-      "class_sessions",
-      "class_id, held_on, attendance(student_id, present, excused)",
-      "class_id",
-      "held_on",
-    ),
-    read<InClass & { from_month: string; price_per_session: number }>(
-      "class_fees",
-      "class_id, from_month, price_per_session",
-      "class_id",
-      "from_month",
-    ),
-    read<
-      InClass & Student & { month: string; amount: number; paid_at: string }
-    >(
-      "tuition_payments",
-      "class_id, student_id, month, amount, paid_at",
-      "class_id",
-      "month",
-      "student_id",
-    ),
-    read<
-      InClass &
-        Student & {
-          period: number;
-          amount: number;
-          sent_at: string | null;
-          paid_at: string | null;
-        }
-    >(
-      "tuition_notices",
-      "class_id, student_id, period, amount, sent_at, paid_at",
-      "class_id",
-      "student_id",
-      "period",
-    ),
-    read<
-      InClass & {
-        id: string;
-        title: string;
-        instructions: string;
-        skill: string;
-        stage: string;
-        due_at: string;
-        files: StoredFile[];
-        questions: Question[];
-      }
-    >(
-      "assignments",
-      "id, class_id, title, instructions, skill, stage, due_at, files, questions",
-      "due_at",
-      "id",
-    ),
-    read<{ assignment_id: string; answers: string[][] }>(
-      "assignment_keys",
-      "assignment_id, answers",
-      "assignment_id",
-    ),
-    read<
-      Student & {
-        id: string;
-        assignment_id: string;
-        content: string;
-        files: StoredFile[];
-        submitted_at: string;
-        score: number | null;
-        feedback: string;
-        answers: string[] | null;
-      }
-    >(
-      "submissions",
-      "id, assignment_id, student_id, content, files, submitted_at, score, feedback, answers",
-      "submitted_at",
-      "id",
-    ),
-    read<{
-      submission_id: string;
-      number: number;
-      content: string;
-      score: number | null;
-      feedback: string;
-    }>(
-      "essay_versions",
-      "submission_id, number, content, score, feedback",
-      "submission_id",
-      "number",
-    ),
-    read<
-      LessonContent & InClass & { id: string; title: string; due_at: string }
-    >(
-      "lessons",
-      "id, class_id, title, due_at, video_id, video_path, sentences",
-      "due_at",
-      "id",
-    ),
-    read<
-      Student & {
-        lesson_id: string;
-        sentence: number;
-        comment: string;
-        rating: string | null;
-      }
-    >(
-      "speaking_comments",
-      "lesson_id, student_id, sentence, comment, rating",
-      "lesson_id",
-      "student_id",
-      "sentence",
-    ),
-    read<
-      InClass & {
-        title: string;
-        held_on: string;
-        mini_test_scores: (Student &
-          Record<(typeof testColumns)[number], number | null>)[];
-      }
-    >(
-      "mini_tests",
-      `class_id, title, held_on, mini_test_scores(student_id, ${testColumns.join(", ")})`,
-      "held_on",
-      "id",
-    ),
-    read<InClass & Student & { period: number; comment: string }>(
-      "report_comments",
-      "class_id, student_id, period, comment",
-      "class_id",
-      "student_id",
-      "period",
-    ),
-    read<InClass & { title: string; words: VocabWord[] }>(
-      "vocab_sets",
-      "class_id, title, words",
-      "created_at",
-      "id",
-    ),
-    read<{
-      id: string;
-      grade: number;
-      unit: number | null;
-      kind: Kind;
-      title: string;
-      intro: string;
-      questions: UnitQuestion[];
-      unit_topics: { name: string } | null;
-      unit_exercise_keys: { answers: UnitKey[] } | null;
-    }>(
-      "unit_exercises",
-      "id, grade, unit, kind, title, intro, questions, unit_topics(name), unit_exercise_keys(answers)",
-      "created_at",
-      "id",
-    ),
-    read<
-      Student & {
-        exercise_id: string;
-        attempts: number;
-        first_score: number;
-        best_score: number;
-        first_at: string;
-      }
-    >(
-      "unit_results",
-      "exercise_id, student_id, attempts, first_score, best_score, first_at",
-      "exercise_id",
-      "student_id",
-    ),
-    read<InClass & { content: string; created_at: string }>(
-      "announcements",
-      "class_id, content, created_at",
-      "created_at",
-      "id",
-    ),
-    read<
-      InClass & {
-        title: string;
-        link: string | null;
-        files: StoredFile[];
-        created_at: string;
-      }
-    >(
-      "class_documents",
-      "class_id, title, link, files, created_at",
-      "created_at",
-      "id",
-    ),
-  ]);
+// Kết quả của private.backup_data trong supabase-setup.sql. Bảng không có dòng nào thì là null.
+type Tables = {
+  classes: {
+    id: string;
+    name: string;
+    code: string;
+    grade: number | null;
+    created_at: string;
+  };
+  members: InClass &
+    Student & {
+      joined_at: string;
+      full_name: string | null;
+      email: string | null;
+    };
+  parents: InClass & {
+    student_name: string;
+    parent_name: string;
+    phone: string;
+  };
+  attendance: InClass &
+    Student & { held_on: string; present: boolean; excused: boolean };
+  fees: InClass & { from_month: string; price_per_session: number };
+  payments: InClass &
+    Student & { month: string; amount: number; paid_at: string };
+  notices: InClass &
+    Student & {
+      period: number;
+      amount: number;
+      sent_at: string | null;
+      paid_at: string | null;
+    };
+  assignments: InClass & {
+    id: string;
+    title: string;
+    instructions: string;
+    skill: string;
+    stage: string;
+    due_at: string;
+    files: StoredFile[];
+    questions: Question[];
+    key: string[][] | null;
+  };
+  submissions: Student & {
+    id: string;
+    assignment_id: string;
+    content: string;
+    files: StoredFile[];
+    submitted_at: string;
+    score: number | null;
+    feedback: string;
+    answers: string[] | null;
+  };
+  versions: {
+    submission_id: string;
+    number: number;
+    content: string;
+    score: number | null;
+    feedback: string;
+  };
+  lessons: LessonContent &
+    InClass & { id: string; title: string; due_at: string };
+  comments: Student & {
+    lesson_id: string;
+    sentence: number;
+    comment: string;
+    rating: string | null;
+  };
+  tests: InClass &
+    Student & { title: string; held_on: string } & Record<
+      (typeof testColumns)[number],
+      number | null
+    >;
+  reports: InClass & Student & { period: number; comment: string };
+  sets: InClass & { title: string; words: VocabWord[] };
+  exercises: {
+    id: string;
+    grade: number;
+    unit: number | null;
+    kind: Kind;
+    title: string;
+    intro: string;
+    questions: UnitQuestion[];
+    topic: string | null;
+    key: UnitKey[] | null;
+  };
+  unit_results: Student & {
+    exercise_id: string;
+    attempts: number;
+    first_score: number;
+    best_score: number;
+    first_at: string;
+  };
+  announcements: InClass & { content: string; created_at: string };
+  documents: InClass & {
+    title: string;
+    link: string | null;
+    files: StoredFile[];
+    created_at: string;
+  };
+};
+export type Backup = { [Name in keyof Tables]: Tables[Name][] | null };
+
+export const backupName = () => `Spring English sao luu ${todayInVietnam()}`;
+
+// Video, ảnh, audio và file bài nộp không nằm trong này, chỉ có tên file
+export function backupSheets(backup: Backup) {
+  const classes = backup.classes ?? [];
+  const members = backup.members ?? [];
+  const assignments = backup.assignments ?? [];
+  const submissions = backup.submissions ?? [];
+  const lessons = backup.lessons ?? [];
+  const exercises = backup.exercises ?? [];
 
   const byId = <T extends { id: string }>(rows: T[]) =>
     new Map(rows.map((row) => [row.id, row]));
   const classNames = new Map(classes.map(({ id, name }) => [id, name]));
   const people = new Map(
-    members.map(({ student_id, profiles }) => [
-      student_id,
-      profiles?.full_name ?? profiles?.email,
-    ]),
+    members.map((item) => [item.student_id, item.full_name ?? item.email]),
   );
   const classOf = ({ class_id }: InClass) => classNames.get(class_id);
   const nameOf = ({ student_id }: Student) =>
@@ -311,20 +152,17 @@ export async function downloadBackup(supabase: SupabaseClient) {
   const spoken = byId(lessons);
   const units = byId(exercises);
   const sent = byId(submissions);
-  const answersOf = new Map(
-    keys.map(({ assignment_id, answers }) => [assignment_id, answers]),
-  );
   const fileNames = (files: StoredFile[]) =>
     files.map(({ name }) => name).join("\n");
   const placeOf = (item: (typeof exercises)[number] | undefined) =>
-    item?.unit ? `Unit ${item.unit}` : item?.unit_topics?.name;
+    item?.unit ? `Unit ${item.unit}` : item?.topic;
 
-  const tab = (name: string, columns: string[], rows: Cell[][]) => ({
+  const tab = (name: string, columns: string[], rows: Cell[][] = []) => ({
     name,
     rows: [columns, ...rows],
   });
 
-  await downloadExcel(`Spring English sao luu ${todayInVietnam()}`, [
+  return [
     tab(
       "Lớp",
       ["Lớp", "Mã lớp", "Khối", "Ngày tạo"],
@@ -340,15 +178,15 @@ export async function downloadBackup(supabase: SupabaseClient) {
       ["Lớp", "Họ tên", "Email", "Ngày vào lớp"],
       members.map((item) => [
         classOf(item),
-        item.profiles?.full_name,
-        item.profiles?.email,
+        item.full_name,
+        item.email,
         formatDateTime(item.joined_at),
       ]),
     ),
     tab(
       "Phụ huynh",
       ["Lớp", "Học sinh", "Phụ huynh", "Điện thoại"],
-      parents.map((item) => [
+      backup.parents?.map((item) => [
         classOf(item),
         item.student_name,
         item.parent_name,
@@ -358,19 +196,17 @@ export async function downloadBackup(supabase: SupabaseClient) {
     tab(
       "Điểm danh",
       ["Lớp", "Ngày", "Học sinh", "Điểm danh"],
-      sessions.flatMap((item) =>
-        item.attendance.map((record) => [
-          classOf(item),
-          formatDate(item.held_on),
-          nameOf(record),
-          attendanceLabel(record),
-        ]),
-      ),
+      backup.attendance?.map((item) => [
+        classOf(item),
+        formatDate(item.held_on),
+        nameOf(item),
+        attendanceLabel(item),
+      ]),
     ),
     tab(
       "Giá mỗi buổi",
       ["Lớp", "Từ tháng", "Giá mỗi buổi"],
-      fees.map((item) => [
+      backup.fees?.map((item) => [
         classOf(item),
         formatMonth(item.from_month.slice(0, 7)),
         item.price_per_session,
@@ -380,14 +216,14 @@ export async function downloadBackup(supabase: SupabaseClient) {
       "Học phí đã đóng",
       ["Lớp", "Học sinh", "Kỳ", "Số tiền", "Ngày đóng", "Ngày báo phụ huynh"],
       [
-        ...payments.map((item) => [
+        ...(backup.payments ?? []).map((item) => [
           classOf(item),
           nameOf(item),
           `Tháng ${formatMonth(item.month.slice(0, 7))}`,
           item.amount,
           formatDateTime(item.paid_at),
         ]),
-        ...notices.map((item) => [
+        ...(backup.notices ?? []).map((item) => [
           classOf(item),
           nameOf(item),
           `10 buổi lần ${item.period}`,
@@ -416,7 +252,7 @@ export async function downloadBackup(supabase: SupabaseClient) {
         skillLabels[item.skill],
         formatDateTime(item.due_at),
         item.instructions,
-        formatAnswerKey(item.questions, answersOf.get(item.id) ?? []),
+        formatAnswerKey(item.questions, item.key ?? []),
         fileNames(item.files),
       ]),
     ),
@@ -455,7 +291,7 @@ export async function downloadBackup(supabase: SupabaseClient) {
     tab(
       "Bài viết bản cũ",
       ["Lớp", "Tên bài", "Học sinh", "Bản số", "Điểm", "Nhận xét", "Nội dung"],
-      versions.map((item) => {
+      backup.versions?.map((item) => {
         const own = sent.get(item.submission_id);
         const work = own && works.get(own.assignment_id);
         return [
@@ -485,7 +321,7 @@ export async function downloadBackup(supabase: SupabaseClient) {
     tab(
       "Nhận xét bài nói",
       ["Lớp", "Tên bài", "Học sinh", "Câu", "Mức", "Nhận xét"],
-      comments.map((item) => {
+      backup.comments?.map((item) => {
         const lesson = spoken.get(item.lesson_id);
         return [
           lesson && classOf(lesson),
@@ -508,20 +344,18 @@ export async function downloadBackup(supabase: SupabaseClient) {
         "Học sinh",
         ...testColumns.map((skill) => skillLabels[skill]),
       ],
-      tests.flatMap((item) =>
-        item.mini_test_scores.map((scores) => [
-          classOf(item),
-          item.title,
-          formatDate(item.held_on),
-          nameOf(scores),
-          ...testColumns.map((skill) => scores[skill]),
-        ]),
-      ),
+      backup.tests?.map((item) => [
+        classOf(item),
+        item.title,
+        formatDate(item.held_on),
+        nameOf(item),
+        ...testColumns.map((skill) => item[skill]),
+      ]),
     ),
     tab(
       "Nhận xét báo cáo",
       ["Lớp", "Học sinh", "Báo cáo số", "Nhận xét"],
-      reports.map((item) => [
+      backup.reports?.map((item) => [
         classOf(item),
         nameOf(item),
         item.period,
@@ -531,7 +365,7 @@ export async function downloadBackup(supabase: SupabaseClient) {
     tab(
       "Từ vựng",
       ["Lớp", "Bộ từ", "Từ", "Phiên âm", "Nghĩa", "Ví dụ"],
-      sets.flatMap((item) =>
+      backup.sets?.flatMap((item) =>
         item.words.map(({ word, ipa, meaning, example }) => [
           classOf(item),
           item.title,
@@ -559,7 +393,7 @@ export async function downloadBackup(supabase: SupabaseClient) {
           item.kind,
           item.intro,
           item.questions,
-          item.unit_exercise_keys?.answers ?? [],
+          item.key ?? [],
         );
         return [
           item.grade,
@@ -584,7 +418,7 @@ export async function downloadBackup(supabase: SupabaseClient) {
         "Số lần làm",
         "Làm lần đầu lúc",
       ],
-      unitResults.map((item) => {
+      backup.unit_results?.map((item) => {
         const exercise = units.get(item.exercise_id);
         return [
           placeOf(exercise),
@@ -600,7 +434,7 @@ export async function downloadBackup(supabase: SupabaseClient) {
     tab(
       "Thông báo",
       ["Lớp", "Ngày", "Nội dung"],
-      announcements.map((item) => [
+      backup.announcements?.map((item) => [
         classOf(item),
         formatDateTime(item.created_at),
         item.content,
@@ -609,7 +443,7 @@ export async function downloadBackup(supabase: SupabaseClient) {
     tab(
       "Tài liệu",
       ["Lớp", "Ngày", "Tên", "Link", "Tên file"],
-      documents.map((item) => [
+      backup.documents?.map((item) => [
         classOf(item),
         formatDateTime(item.created_at),
         item.title,
@@ -617,7 +451,7 @@ export async function downloadBackup(supabase: SupabaseClient) {
         fileNames(item.files),
       ]),
     ),
-  ]);
+  ];
 }
 
 const testColumns = [

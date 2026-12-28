@@ -1,3 +1,4 @@
+import { sendBackups } from "@/lib/auto-backup";
 import { sendDueReminders } from "@/lib/reminders";
 import { sendHomeworkWarnings } from "@/lib/warnings";
 
@@ -20,6 +21,10 @@ export async function GET(request: Request) {
   };
   const result = await run("cảnh báo BTVN", () => sendHomeworkWarnings());
   const reminders = await run("thư nhắc hạn", sendDueReminders);
-  const failed = result === "failed" || reminders === "failed";
-  return Response.json({ result, reminders }, { status: failed ? 500 : 200 });
+  const backups = await run("bản sao lưu", sendBackups);
+  const failed = [result, reminders, backups].includes("failed");
+  return Response.json(
+    { result, reminders, backups },
+    { status: failed ? 500 : 200 },
+  );
 }

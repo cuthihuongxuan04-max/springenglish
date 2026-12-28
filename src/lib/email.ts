@@ -8,6 +8,20 @@ type MailServer = {
   port?: number;
 };
 
+type Mail = {
+  to: string[];
+  subject: string;
+  text: string;
+  // Tên file không có dấu
+  file?: { name: string; type: string; data: Uint8Array };
+};
+
+// Mỗi dòng trong thư không được quá dài
+const encodeBody = (data: string | Uint8Array) =>
+  Buffer.from(data as string)
+    .toString("base64")
+    .replace(/.{76}/g, "$&\r\n");
+
 // Tiêu đề có dấu phải mã hóa thành từng đoạn ngắn, không cắt giữa một chữ
 function encodeSubject(subject: string) {
   const parts = [""];
@@ -23,8 +37,8 @@ function encodeSubject(subject: string) {
 // Gửi một thư cho nhiều người. Người nhận không thấy địa chỉ của nhau
 // vì địa chỉ chỉ nằm trong lệnh RCPT, không nằm trong nội dung thư.
 export async function sendMail(
-  { to, subject, text }: { to: string[]; subject: string; text: string },
-  { user, password, host = "smtp.gmail.com", port = 465 }: MailServer
+  { to, subject, text, file }: Mail,
+  { user, password, host = "smtp.gmail.com", port = 465 }: MailServer,
 ) {
   const socket = connect({ host, port, servername: host });
   const failed = new Promise<never>((_, reject) => {
@@ -64,9 +78,28 @@ export async function sendMail(
     }
     if (accepted === 0) throw new Error("SMTP: no recipient accepted");
     await command("DATA", "354");
-    const body = Buffer.from(text)
-      .toString("base64")
-      .replace(/.{76}/g, "$&\r\n");
+    const textPart = [
+      "Content-Type: text/plain; charset=utf-8",
+      "Content-Transfer-Encoding: base64",
+      "",
+      encodeBody(text),
+    ];
+    const boundary = `spring-${crypto.randomUUID()}`;
+    const body = file
+      ? [
+          `Content-Type: multipart/mixed; boundary="${boundary}"`,
+          "",
+          `--${boundary}`,
+          ...textPart,
+          `--${boundary}`,
+          `Content-Type: ${file.type}`,
+          "Content-Transfer-Encoding: base64",
+          `Content-Disposition: attachment; filename="${file.name}"`,
+          "",
+          encodeBody(file.data),
+          `--${boundary}--`,
+        ]
+      : textPart;
     await command(
       [
         `From: Spring English <${user}>`,
@@ -75,13 +108,10 @@ export async function sendMail(
         `Date: ${new Date().toUTCString().replace("GMT", "+0000")}`,
         `Message-ID: <${crypto.randomUUID()}@spring-english>`,
         "MIME-Version: 1.0",
-        "Content-Type: text/plain; charset=utf-8",
-        "Content-Transfer-Encoding: base64",
-        "",
-        body,
+        ...body,
         ".",
       ].join("\r\n"),
-      "250"
+      "250",
     );
     socket.write("QUIT\r\n");
   } finally {

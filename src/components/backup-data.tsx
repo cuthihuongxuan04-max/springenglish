@@ -2,16 +2,19 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { downloadBackup } from "@/lib/backup";
+import { backupName, backupSheets, type Backup } from "@/lib/backup";
 import { createClient } from "@/lib/supabase/client";
+import { downloadExcel } from "@/lib/xlsx";
 
-// Gói Supabase miễn phí không tự sao lưu, nên mỗi tuần nhắc giáo viên tải về một lần
+// Gói Supabase miễn phí không tự sao lưu, nên mỗi tuần web gửi một file vào email giáo viên
 export default function BackupData({
   last,
+  isAuto,
   isDue,
 }: {
-  // Lần tải gần nhất, ví dụ "3 ngày trước"
+  // Lần gửi hoặc tải gần nhất, ví dụ "3 ngày trước"
   last: string | null;
+  isAuto: boolean;
   isDue: boolean;
 }) {
   const router = useRouter();
@@ -23,7 +26,9 @@ export default function BackupData({
     setState("busy");
     const supabase = createClient();
     try {
-      await downloadBackup(supabase);
+      const { data, error } = await supabase.rpc("my_backup");
+      if (error) throw error;
+      await downloadExcel(backupName(), backupSheets(data as Backup));
     } catch (error) {
       console.error("Không tải được bản sao lưu:", error);
       setState("failed");
@@ -49,7 +54,12 @@ export default function BackupData({
             {isDue ? "Đến lúc sao lưu dữ liệu" : "Sao lưu dữ liệu"}
           </p>
           <p className="text-foreground/70">
-            {last ? `Lần gần nhất: ${last}` : "Bạn chưa tải lần nào"}
+            {isAuto && "Web tự gửi file Excel vào email của bạn mỗi tuần. "}
+            {last
+              ? `Lần gần nhất: ${last}`
+              : isAuto
+                ? "Bản đầu tiên gửi vào sáng mai."
+                : "Bạn chưa tải lần nào"}
           </p>
         </div>
         <button
@@ -62,7 +72,7 @@ export default function BackupData({
               : "border border-accent-dark/30 text-accent-dark"
           }`}
         >
-          {state === "busy" ? "Đang tải..." : "Tải về Excel"}
+          {state === "busy" ? "Đang tải..." : "Tải về ngay"}
         </button>
       </div>
       <p aria-live="polite" className="empty:hidden">

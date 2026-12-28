@@ -11,6 +11,7 @@ import SingleFieldForm from "@/components/single-field-form";
 import StorageUsage, { loadStorageUsed } from "@/components/storage-usage";
 import WorkCard from "@/components/work-card";
 import { requireArea } from "@/lib/auth";
+import { canAutoBackUp } from "@/lib/auto-backup";
 import { timeAgo } from "@/lib/dates";
 import { formatDateTime } from "@/lib/homework";
 import { countWaiting, loadWaiting } from "@/lib/waiting";
@@ -28,9 +29,9 @@ type DeletedClass = {
   students: number;
 };
 
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
-// Nhắc sao lưu mỗi tuần. Không đọc được ngày thì không hiện.
+// Web tự gửi mỗi tuần, chỉ nhắc khi đã quá hạn vài ngày. Không đọc được ngày thì không hiện.
 async function loadBackup(
   supabase: Awaited<ReturnType<typeof requireArea>>["supabase"],
   userId: string,
@@ -43,9 +44,13 @@ async function loadBackup(
     .overrideTypes<{ backed_up_at: string | null }, { merge: false }>();
   if (!data) return null;
   const last = data.backed_up_at;
+  const isAuto = canAutoBackUp();
   return {
     last: last && timeAgo(last),
-    isDue: !last || Date.now() - new Date(last).getTime() >= WEEK_MS,
+    isAuto,
+    isDue: last
+      ? Date.now() - new Date(last).getTime() >= (isAuto ? 10 : 7) * DAY_MS
+      : !isAuto,
   };
 }
 
