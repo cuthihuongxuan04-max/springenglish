@@ -206,7 +206,7 @@ export default async function TeacherAssignmentPage({
     <PageShell
       role={role}
       title={assignment.title}
-      back={`/teacher/homework?class=${assignment.class_id}&stage=${assignment.stage}`}
+      back={`/teacher/homework?class=${assignment.class_id}`}
       subtitle={`${assignment.classes.name}, ${stageLabels[assignment.stage]}, ${skillLabels[assignment.skill]}`}
       dueAt={assignment.due_at}
     >
@@ -572,7 +572,7 @@ export default async function TeacherAssignmentPage({
                   classId={assignment.class_id}
                   title={assignment.title}
                   done={assignment.submissions.length}
-                  listHref={`/teacher/homework?class=${assignment.class_id}&stage=${assignment.stage}`}
+                  listHref={`/teacher/homework?class=${assignment.class_id}`}
                 />
               </div>
             </div>

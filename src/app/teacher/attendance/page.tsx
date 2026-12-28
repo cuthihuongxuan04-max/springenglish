@@ -1,6 +1,9 @@
 import Form from "next/form";
 import Link from "next/link";
 import ActionForm from "@/components/action-form";
+import AttendanceRow, {
+  type AttendanceStatus,
+} from "@/components/attendance-row";
 import ClassNav from "@/components/class-nav";
 import ExcelButton from "@/components/excel-button";
 import Field, { inputClass } from "@/components/field";
@@ -20,13 +23,6 @@ type Session = {
   held_on: string;
   attendance: { student_id: string; present: boolean; excused: boolean }[];
 };
-
-const statuses = [
-  { value: "present", label: "Có mặt" },
-  { value: "excused", label: "Vắng có phép" },
-  { value: "absent", label: "Vắng không phép" },
-  { value: "none", label: "Không tính" },
-];
 
 export default async function AttendancePage({
   searchParams,
@@ -59,7 +55,7 @@ export default async function AttendancePage({
     ]);
   const session = sessions?.find((item) => item.held_on === date);
 
-  function statusOf(studentId: string) {
+  function statusOf(studentId: string): AttendanceStatus {
     if (!session) return "present";
     const record = session.attendance.find(
       (item) => item.student_id === studentId,
@@ -125,8 +121,10 @@ export default async function AttendancePage({
             {session ? " (đã điểm danh)" : " (chưa điểm danh)"}
           </h2>
           <p className="mb-3 text-sm text-foreground/70">
-            Vắng có phép không tính tiền buổi đó, vắng không phép vẫn tính. Chọn
-            &quot;Không tính&quot; nếu em ấy chưa vào lớp.
+            {!session && "Cả lớp đang để là có mặt. "}
+            Bấm vào em nào vắng để đổi, xong bấm Lưu điểm danh. Vắng có phép
+            không tính tiền buổi đó, vắng không phép vẫn tính. Em chưa vào lớp
+            hôm đó thì chọn Không tính.
           </p>
           <ActionForm
             key={`${selected.id}-${date}`}
@@ -135,33 +133,16 @@ export default async function AttendancePage({
           >
             <input type="hidden" name="classId" value={selected.id} />
             <input type="hidden" name="heldOn" value={date} />
-            {members.map((member) => (
-              <fieldset
-                key={member.student_id}
-                className="min-w-0 border-b border-accent-dark/10 pb-3"
-              >
-                <legend className="mb-2 break-words font-medium">
-                  {member.profiles?.full_name ?? member.profiles?.email}
-                </legend>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {statuses.map(({ value, label }) => (
-                    <label
-                      key={value}
-                      className="cursor-pointer rounded-xl border border-accent-dark/20 px-2 py-2 text-center text-sm text-foreground/70 has-checked:border-accent-dark has-checked:bg-accent-dark/10 has-checked:font-medium has-checked:text-accent-dark has-focus-visible:outline-2 has-focus-visible:outline-accent-dark"
-                    >
-                      <input
-                        type="radio"
-                        name={`status-${member.student_id}`}
-                        value={value}
-                        defaultChecked={statusOf(member.student_id) === value}
-                        className="sr-only"
-                      />
-                      {label}
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-            ))}
+            <div>
+              {members.map(({ student_id, profiles }) => (
+                <AttendanceRow
+                  key={student_id}
+                  studentId={student_id}
+                  name={profiles?.full_name ?? profiles?.email ?? "Học sinh"}
+                  status={statusOf(student_id)}
+                />
+              ))}
+            </div>
           </ActionForm>
           {session && (
             <ActionForm

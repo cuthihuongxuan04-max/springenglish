@@ -224,38 +224,32 @@ export default async function SessionBilling({
         {message && !notice?.paid_at && (
           <ParentMessage
             key={message}
+            name={student.name}
             text={message}
             phone={contact?.phone ?? null}
             qrUrl={qrUrl}
+            isSent={sent}
+            markSent={noticeForm(item, "Đánh dấu đã gửi", {
+              sent: true,
+              paid: false,
+            })}
+            unmarkSent={noticeForm(
+              item,
+              "Bỏ đánh dấu đã gửi",
+              { sent: false, paid: false },
+              true,
+            )}
+            markPaid={noticeForm(
+              item,
+              "Đã đóng tiền",
+              { sent, paid: true },
+              !sent,
+            )}
           />
         )}
-        {fee && (
-          <div className="flex flex-wrap gap-2">
-            {notice?.paid_at ? (
-              noticeForm(
-                item,
-                "Bỏ đánh dấu đã đóng",
-                { sent, paid: false },
-                true,
-              )
-            ) : (
-              <>
-                {sent
-                  ? noticeForm(
-                      item,
-                      "Bỏ đánh dấu đã gửi",
-                      { sent: false, paid: false },
-                      true,
-                    )
-                  : noticeForm(item, "Đánh dấu đã gửi", {
-                      sent: true,
-                      paid: false,
-                    })}
-                {noticeForm(item, "Đã đóng tiền", { sent, paid: true }, !sent)}
-              </>
-            )}
-          </div>
-        )}
+        {fee &&
+          notice?.paid_at &&
+          noticeForm(item, "Bỏ đánh dấu đã đóng", { sent, paid: false }, true)}
       </li>
     );
   }

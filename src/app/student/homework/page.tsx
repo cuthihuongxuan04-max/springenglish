@@ -1,6 +1,7 @@
 import Link from "next/link";
 import DueDate from "@/components/due-date";
-import ChoiceButtons from "@/components/choice-buttons";
+import FilterLinks from "@/components/filter-links";
+import FoldedList from "@/components/folded-list";
 import PageShell from "@/components/page-shell";
 import { requireStudentClass, studentClassPath } from "@/lib/auth";
 import {
@@ -43,7 +44,7 @@ export default async function StudentHomeworkPage({
 
   const isLeft = (item: AssignmentRow) => homeworkLeft(item.submissions);
   const items = sortByLeft(
-    (assignments ?? []).filter((item) => item.stage === stage),
+    (assignments ?? []).filter((item) => !stage || item.stage === stage),
     isLeft,
   );
 
@@ -51,11 +52,7 @@ export default async function StudentHomeworkPage({
     <PageShell
       role="student"
       title="Bài tập"
-      back={
-        stage
-          ? `/student/homework?class=${studentClass.id}`
-          : studentClassPath(studentClass)
-      }
+      back={studentClassPath(studentClass)}
       subtitle={studentClass.name}
       studentClass={studentClass}
     >
@@ -69,7 +66,7 @@ export default async function StudentHomeworkPage({
           <p className="text-sm text-foreground/70">Lớp chưa có bài tập nào.</p>
         )}
         {assignments && assignments.length > 0 && (
-          <ChoiceButtons
+          <FilterLinks
             options={stageLabels}
             param="stage"
             path="/student/homework"
@@ -82,28 +79,32 @@ export default async function StudentHomeworkPage({
         {stage && items.length === 0 && !error && (
           <p className="text-sm text-foreground/70">Phần này chưa có bài.</p>
         )}
-        {items.map((item) => (
-          <Link
-            key={item.id}
-            href={`/student/homework/${item.id}`}
-            className="rounded-2xl border border-accent-dark/20 px-4 py-3 hover:bg-accent-dark/5"
-          >
-            <span className="block break-words font-medium">{item.title}</span>
-            <span className="block text-sm text-foreground/70">
-              {skillLabels[item.skill]}
-            </span>
-            <DueDate dueAt={item.due_at} />
-            <span
-              className={`text-sm ${statusColor(
-                isLeft(item),
-                item.submissions.length > 0 ||
-                  new Date(item.due_at) < new Date(),
-              )}`}
+        <FoldedList>
+          {items.map((item) => (
+            <Link
+              key={item.id}
+              href={`/student/homework/${item.id}`}
+              className="rounded-2xl border border-accent-dark/20 px-4 py-3 hover:bg-accent-dark/5"
             >
-              {submissionStatus(item.due_at, item.submissions[0])}
-            </span>
-          </Link>
-        ))}
+              <span className="block break-words font-medium">
+                {item.title}
+              </span>
+              <span className="block text-sm text-foreground/70">
+                {stageLabels[item.stage]}, {skillLabels[item.skill]}
+              </span>
+              <DueDate dueAt={item.due_at} />
+              <span
+                className={`text-sm ${statusColor(
+                  isLeft(item),
+                  item.submissions.length > 0 ||
+                    new Date(item.due_at) < new Date(),
+                )}`}
+              >
+                {submissionStatus(item.due_at, item.submissions[0])}
+              </span>
+            </Link>
+          ))}
+        </FoldedList>
       </div>
     </PageShell>
   );

@@ -12,14 +12,14 @@ export default function WorkCard({
   children: ReactNode;
 }) {
   return (
-    <div className="flex flex-col rounded-2xl border border-accent-dark/20 sm:flex-row sm:items-center">
+    <div className="flex flex-wrap items-center rounded-2xl border border-accent-dark/20 sm:flex-nowrap">
       <Link
         href={href}
-        className="min-w-0 flex-1 rounded-2xl px-4 py-3 hover:bg-accent-dark/5"
+        className="min-w-0 flex-1 basis-3/5 rounded-2xl px-4 py-3 hover:bg-accent-dark/5"
       >
         {children}
       </Link>
-      {tools && <div className="px-4 pb-3 sm:py-3">{tools}</div>}
+      {tools && <div className="ml-auto px-3 py-2">{tools}</div>}
     </div>
   );
 }

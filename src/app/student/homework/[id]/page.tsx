@@ -252,7 +252,7 @@ export default async function StudentAssignmentPage({
     <PageShell
       role="student"
       title={assignment.title}
-      back={`/student/homework?class=${assignment.class_id}&stage=${assignment.stage}`}
+      back={`/student/homework?class=${assignment.class_id}`}
       subtitle={`${assignment.classes.name}, ${stageLabels[assignment.stage]}, ${skillLabels[assignment.skill]}`}
       dueAt={assignment.due_at}
       studentClass={studentClass}
@@ -503,7 +503,7 @@ export default async function StudentAssignmentPage({
       )}
 
       <Link
-        href={`/student/homework?class=${assignment.class_id}&stage=${assignment.stage}`}
+        href={`/student/homework?class=${assignment.class_id}`}
         className="mt-6 inline-block text-sm font-medium text-accent-dark"
       >
         Về danh sách bài tập

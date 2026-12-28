@@ -8,7 +8,6 @@ import { HOMEWORK_BUCKET } from "@/lib/homework";
 import {
   feedbackBySentence,
   isQuestionLesson,
-  lessonType,
   picturePaths,
   RECORDINGS_BUCKET,
   signPaths,
@@ -75,7 +74,7 @@ export default async function StudentLessonPage({
     <PageShell
       role="student"
       title={lesson.title}
-      back={`/student/speaking?class=${lesson.class_id}&type=${lessonType(lesson)}`}
+      back={`/student/speaking?class=${lesson.class_id}`}
       subtitle={lesson.classes.name}
       dueAt={lesson.due_at}
       studentClass={studentClass}
@@ -98,7 +97,7 @@ export default async function StudentLessonPage({
         />
       )}
       <Link
-        href={`/student/speaking?class=${lesson.class_id}&type=${lessonType(lesson)}`}
+        href={`/student/speaking?class=${lesson.class_id}`}
         className="mt-6 inline-block text-sm font-medium text-accent-dark"
       >
         Về danh sách bài luyện nói

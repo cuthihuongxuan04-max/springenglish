@@ -1,5 +1,6 @@
 import Link from "next/link";
-import ChoiceButtons from "@/components/choice-buttons";
+import FilterLinks from "@/components/filter-links";
+import FoldedList from "@/components/folded-list";
 import DueDate from "@/components/due-date";
 import PageShell from "@/components/page-shell";
 import { requireStudentClass, studentClassPath } from "@/lib/auth";
@@ -46,7 +47,7 @@ export default async function StudentSpeakingPage({
     .overrideTypes<SpeakingRow[], { merge: false }>();
 
   const items = sortByLeft(
-    (lessons ?? []).filter((lesson) => lessonType(lesson) === type),
+    (lessons ?? []).filter((lesson) => !type || lessonType(lesson) === type),
     speakingLeft,
   );
 
@@ -54,11 +55,7 @@ export default async function StudentSpeakingPage({
     <PageShell
       role="student"
       title="Luyện nói"
-      back={
-        type
-          ? `/student/speaking?class=${studentClass.id}`
-          : studentClassPath(studentClass)
-      }
+      back={studentClassPath(studentClass)}
       subtitle={studentClass.name}
       studentClass={studentClass}
     >
@@ -74,7 +71,7 @@ export default async function StudentSpeakingPage({
           </p>
         )}
         {lessons && lessons.length > 0 && (
-          <ChoiceButtons
+          <FilterLinks
             options={lessonTypeLabels}
             param="type"
             path="/student/speaking"
@@ -87,33 +84,38 @@ export default async function StudentSpeakingPage({
         {type && items.length === 0 && !error && (
           <p className="text-sm text-foreground/70">Phần này chưa có bài.</p>
         )}
-        {items.map((lesson) => (
-          <Link
-            key={lesson.id}
-            href={`/student/speaking/${lesson.id}`}
-            className="rounded-2xl border border-accent-dark/20 px-4 py-3 hover:bg-accent-dark/5"
-          >
-            <span className="block break-words font-medium">
-              {lesson.title}
-            </span>
-            <DueDate dueAt={lesson.due_at} />
-            <span
-              className={`text-sm ${statusColor(
-                speakingLeft(lesson),
-                lesson.recordings.length >= lesson.sentences.length ||
-                  new Date(lesson.due_at) < new Date(),
-              )}`}
+        <FoldedList>
+          {items.map((lesson) => (
+            <Link
+              key={lesson.id}
+              href={`/student/speaking/${lesson.id}`}
+              className="rounded-2xl border border-accent-dark/20 px-4 py-3 hover:bg-accent-dark/5"
             >
-              {speakingStatus(
-                lesson.due_at,
-                lesson.recordings.length,
-                lesson.sentences.length,
-              )}
-              {commentStatus(lesson.speaking_comments, lesson.recordings)}
-            </span>
-            <RedoDue lesson={lesson} />
-          </Link>
-        ))}
+              <span className="block break-words font-medium">
+                {lesson.title}
+              </span>
+              <span className="block text-sm text-foreground/70">
+                {lessonTypeLabels[lessonType(lesson)]}
+              </span>
+              <DueDate dueAt={lesson.due_at} />
+              <span
+                className={`text-sm ${statusColor(
+                  speakingLeft(lesson),
+                  lesson.recordings.length >= lesson.sentences.length ||
+                    new Date(lesson.due_at) < new Date(),
+                )}`}
+              >
+                {speakingStatus(
+                  lesson.due_at,
+                  lesson.recordings.length,
+                  lesson.sentences.length,
+                )}
+                {commentStatus(lesson.speaking_comments, lesson.recordings)}
+              </span>
+              <RedoDue lesson={lesson} />
+            </Link>
+          ))}
+        </FoldedList>
       </div>
     </PageShell>
   );

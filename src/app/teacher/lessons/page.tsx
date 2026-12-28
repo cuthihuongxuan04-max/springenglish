@@ -1,5 +1,6 @@
 import Link from "next/link";
-import ChoiceButtons from "@/components/choice-buttons";
+import FilterLinks from "@/components/filter-links";
+import FoldedList from "@/components/folded-list";
 import DueDate from "@/components/due-date";
 import ClassNav from "@/components/class-nav";
 import PageShell from "@/components/page-shell";
@@ -24,6 +25,15 @@ type LessonRow = LessonContent & {
   recordings: { student_id: string; sentence: number; saved_at: string }[];
   speaking_comments: ({ student_id: string } & SpeakingComment)[];
 };
+
+const newLessons = [
+  { label: "Shadowing", note: "Nghe video rồi nói theo từng câu", type: "" },
+  {
+    label: "Speaking IELTS",
+    note: "Trả lời câu hỏi, có gợi ý",
+    type: "&type=questions",
+  },
+];
 
 const spokenCount = (lesson: LessonRow) =>
   new Set(lesson.recordings.map((item) => item.student_id)).size;
@@ -59,17 +69,15 @@ export default async function TeacherLessonsPage({
     .order("created_at", { ascending: false })
     .overrideTypes<LessonRow[], { merge: false }>();
 
-  const items = (lessons ?? []).filter((lesson) => lessonType(lesson) === type);
+  const items = (lessons ?? []).filter(
+    (lesson) => !type || lessonType(lesson) === type,
+  );
 
   return (
     <PageShell
       role={role}
       title={classRow.name}
-      back={
-        type
-          ? `/teacher/lessons?class=${classRow.id}`
-          : `/teacher/classes/${classRow.id}`
-      }
+      back={`/teacher/classes/${classRow.id}`}
     >
       <ClassNav
         role={role}
@@ -77,20 +85,26 @@ export default async function TeacherLessonsPage({
         grade={classRow.grade}
         current="/teacher/lessons"
       />
-      <div className="flex flex-wrap gap-2">
-        <Link
-          href={`/teacher/lessons/new?class=${classRow.id}`}
-          className="rounded-full bg-accent-dark px-5 py-3 text-sm font-medium text-white"
-        >
-          Thêm bài Shadowing
-        </Link>
-        <Link
-          href={`/teacher/lessons/new?class=${classRow.id}&type=questions`}
-          className="rounded-full bg-accent-dark px-5 py-3 text-sm font-medium text-white"
-        >
-          Thêm bài Speaking IELTS
-        </Link>
-      </div>
+      <details className="text-sm">
+        <summary className="inline-block cursor-pointer list-none rounded-full bg-accent-dark px-5 py-3 font-medium text-white [&::-webkit-details-marker]:hidden">
+          Thêm bài
+        </summary>
+        <ul className="mt-2 flex max-w-md flex-col divide-y divide-accent-dark/10 rounded-2xl border border-accent-dark/20">
+          {newLessons.map(({ label, note, type }) => (
+            <li key={label}>
+              <Link
+                href={`/teacher/lessons/new?class=${classRow.id}${type}`}
+                className="block rounded-2xl px-4 py-3 hover:bg-accent-dark/5"
+              >
+                <span className="block font-medium text-accent-dark">
+                  {label}
+                </span>
+                <span className="block text-foreground/70">{note}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </details>
       <div className="mt-6 flex flex-col gap-3">
         {error && (
           <p className="text-sm text-red-600">
@@ -103,7 +117,7 @@ export default async function TeacherLessonsPage({
           </p>
         )}
         {lessons && lessons.length > 0 && (
-          <ChoiceButtons
+          <FilterLinks
             options={lessonTypeLabels}
             param="type"
             path="/teacher/lessons"
@@ -115,33 +129,36 @@ export default async function TeacherLessonsPage({
         {type && items.length === 0 && !error && (
           <p className="text-sm text-foreground/70">Phần này chưa có bài.</p>
         )}
-        {items.map((lesson) => (
-          <WorkCard
-            key={lesson.id}
-            href={`/teacher/lessons/${lesson.id}`}
-            tools={
-              <WorkTools
-                kind="lesson"
-                id={lesson.id}
-                classId={classRow.id}
-                title={lesson.title}
-                done={spokenCount(lesson)}
-                editHref={`/teacher/lessons/${lesson.id}?edit=1`}
-              />
-            }
-          >
-            <span className="block break-words font-medium">
-              {lesson.title}
-            </span>
-            <span className="block text-sm text-foreground/70">
-              {lesson.sentences.length} câu
-            </span>
-            <DueDate dueAt={lesson.due_at} />
-            <span className="text-sm text-accent-dark">
-              {progressText(lesson)}
-            </span>
-          </WorkCard>
-        ))}
+        <FoldedList>
+          {items.map((lesson) => (
+            <WorkCard
+              key={lesson.id}
+              href={`/teacher/lessons/${lesson.id}`}
+              tools={
+                <WorkTools
+                  kind="lesson"
+                  id={lesson.id}
+                  classId={classRow.id}
+                  title={lesson.title}
+                  done={spokenCount(lesson)}
+                  editHref={`/teacher/lessons/${lesson.id}?edit=1`}
+                />
+              }
+            >
+              <span className="block break-words font-medium">
+                {lesson.title}
+              </span>
+              <span className="block text-sm text-foreground/70">
+                {lessonTypeLabels[lessonType(lesson)]},{" "}
+                {lesson.sentences.length} câu
+              </span>
+              <DueDate dueAt={lesson.due_at} />
+              <span className="text-sm text-accent-dark">
+                {progressText(lesson)}
+              </span>
+            </WorkCard>
+          ))}
+        </FoldedList>
       </div>
     </PageShell>
   );

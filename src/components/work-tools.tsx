@@ -14,7 +14,7 @@ const remove = {
   unit: (id: string) => deleteUnitExercise(id),
 };
 
-// Nút Sửa, Giao cho lớp khác và Xóa của một bài. done là số em đã làm bài, để giáo viên biết sẽ mất những gì.
+// Nút Sửa, Giao cho lớp khác và Xóa của một bài. Ở danh sách bài thì nằm sau dấu ⋯. done là số em đã làm bài, để giáo viên biết sẽ mất những gì.
 export default function WorkTools({
   kind,
   id,
@@ -39,6 +39,8 @@ export default function WorkTools({
   const [error, setError] = useState<string>();
   const [pending, startTransition] = useTransition();
   const [sharing, setSharing] = useState(false);
+  const isInList = Boolean(editHref);
+  const [isOpen, setIsOpen] = useState(!isInList);
 
   function handleDelete() {
     const lost =
@@ -63,35 +65,55 @@ export default function WorkTools({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2 text-sm">
-      {editHref && (
-        <Link
-          href={editHref}
-          aria-label={`Sửa bài ${title}`}
-          className="rounded-full border border-accent-dark/30 px-4 py-2 font-medium text-accent-dark hover:bg-accent-dark/5"
-        >
-          Sửa
-        </Link>
+    <div
+      className={`flex flex-wrap items-center gap-2 text-sm ${isInList ? "justify-end" : ""}`}
+    >
+      {isOpen && (
+        <>
+          {editHref && (
+            <Link
+              href={editHref}
+              aria-label={`Sửa bài ${title}`}
+              className="rounded-full border border-accent-dark/30 px-4 py-2 font-medium text-accent-dark hover:bg-accent-dark/5"
+            >
+              Sửa
+            </Link>
+          )}
+          {classId && (
+            <button
+              type="button"
+              aria-expanded={sharing}
+              onClick={() => setSharing(!sharing)}
+              className="rounded-full border border-accent-dark/30 px-4 py-2 font-medium text-accent-dark hover:bg-accent-dark/5"
+            >
+              Giao cho lớp khác
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleDelete}
+            disabled={pending}
+            aria-label={`Xóa bài ${title}`}
+            className="rounded-full border border-red-600/30 px-4 py-2 font-medium text-red-600 hover:bg-red-50 disabled:opacity-60"
+          >
+            {pending ? "Đang xóa..." : editHref ? "Xóa" : "Xóa bài"}
+          </button>
+        </>
       )}
-      {classId && (
+      {isInList && (
         <button
           type="button"
-          aria-expanded={sharing}
-          onClick={() => setSharing(!sharing)}
-          className="rounded-full border border-accent-dark/30 px-4 py-2 font-medium text-accent-dark hover:bg-accent-dark/5"
+          aria-expanded={isOpen}
+          aria-label={`Thêm lựa chọn cho bài ${title}`}
+          onClick={() => {
+            setIsOpen(!isOpen);
+            setSharing(false);
+          }}
+          className="flex size-10 items-center justify-center rounded-full text-xl font-bold text-accent-dark hover:bg-accent/40"
         >
-          Giao cho lớp khác
+          ⋯
         </button>
       )}
-      <button
-        type="button"
-        onClick={handleDelete}
-        disabled={pending}
-        aria-label={`Xóa bài ${title}`}
-        className="rounded-full border border-red-600/30 px-4 py-2 font-medium text-red-600 hover:bg-red-50 disabled:opacity-60"
-      >
-        {pending ? "Đang xóa..." : editHref ? "Xóa" : "Xóa bài"}
-      </button>
       {error && (
         <p role="alert" className="text-red-600">
           {error}

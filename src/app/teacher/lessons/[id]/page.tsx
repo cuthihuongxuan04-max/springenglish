@@ -21,7 +21,6 @@ import {
   commentStatus,
   feedbackBySentence,
   isQuestionLesson,
-  lessonType,
   NEEDS_REDO,
   nextRedoDue,
   picturePaths,
@@ -202,7 +201,7 @@ export default async function TeacherLessonPage({
     <PageShell
       role={role}
       title={lesson.title}
-      back={`/teacher/lessons?class=${lesson.class_id}&type=${lessonType(lesson)}`}
+      back={`/teacher/lessons?class=${lesson.class_id}`}
       subtitle={lesson.classes.name}
       dueAt={lesson.due_at}
     >
@@ -394,7 +393,7 @@ export default async function TeacherLessonPage({
                 classId={lesson.class_id}
                 title={lesson.title}
                 done={spoken.size}
-                listHref={`/teacher/lessons?class=${lesson.class_id}&type=${lessonType(lesson)}`}
+                listHref={`/teacher/lessons?class=${lesson.class_id}`}
               />
             </div>
           </>
